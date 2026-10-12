@@ -170,3 +170,88 @@ Yang harus terlihat di browser:
 ### Pertanyaan untuk Kristo (kalau ada)
 1. Sudah saya commit nanti (Fase 1) — isinya semua file di atas **termasuk skeleton views buatanmu dan folder `design/`**. Oke?
 2. Coba jalankan `php artisan serve` lalu tes alur daftar → login → keluar di browser. Ada yang janggal?
+
+---
+
+## Fase 2: Halaman Publik Home & About  (12 Oktober 2026)
+
+### Apa yang sudah dikerjakan
+- Membaca ulang 4 PNG sumber (`Home Page Guest/User.png`, `About Page Guest/User.png`) lalu membangun kedua halaman persis mengikuti strukturnya.
+- `home.blade.php` dibangun penuh dengan cabang `@auth`/`@guest` (tombol hero & label kartu CTA berbeda sesuai PNG masing-masing).
+- `about.blade.php` dibangun penuh — **identik untuk tamu maupun user** (perbedaannya hanya di header yang sudah shared).
+- Kata **"Pomodoro" diganti "ritme belajar-istirahat adaptif"** di paragraf utama, dan "siklus Pomodoro" → "siklus fokus-istirahat" di kartu "Kendali Gestur" (larangan §3.2: kata itu tidak boleh muncul di UI sama sekali).
+- Foto "Webcam Stream HUD Preview" dipasang sebagai **placeholder berlabel** (keputusan #6); kartu, titik hijau, dan badge "Live Inference" tetap sesuai desain.
+- Komponen CSS baru ditambahkan ke `app.css` + 1 token baru `--live` (titik hijau) yang memang ada di PNG.
+- Test baru `PublicPagesTest` (5 test) dibuat lewat `php artisan make:test --phpunit`.
+- Verifikasi: `npm run build` sukses (CSS 26 KB), `php artisan test` **17/17 passed (78 asersi)**, `vendor/bin/pint --dirty` bersih.
+- Screenshot headless Chrome 1280px (Home, About) dan 768px (Home) dibandingkan ke PNG — sudah sangat mirip; 1 perbaikan dilakukan (patahan judul hero disamakan dengan PNG).
+
+### File yang dibuat / diubah
+| File | Aksi |
+|---|---|
+| `resources/views/home.blade.php` | ditulis ulang (dari placeholder) |
+| `resources/views/about.blade.php` | ditulis (sebelumnya kosong) |
+| `resources/css/app.css` | ditambah: token `--live`, komponen hero/fitur/HUD/CTA/About + media query responsif |
+| `tests/Feature/PublicPagesTest.php` | dibuat via Artisan, 5 test |
+
+### Penjelasan per bagian (untuk pemula)
+
+**1. `home.blade.php` — satu file untuk dua versi.**
+Halaman Home punya 2 tampilan menurut status login, jadi memakai satu file saja dengan Blade `@auth`/`@guest` (tidak perlu duplikasi file):
+- **Hero**: judul H1 "Belajar fokus, tanpa *drama distraksi.*" (bagian italik teal), subjudul, lalu tombol. **Tamu melihat 1 tombol** "Mulai Sesi Belajar"; **user login melihat 2 tombol** (+ "Pelajari Cara Kerja" → halaman About). Semua tombol "Mulai" mengarah ke `route('sesi.aturan')` — kalau tamu yang klik, middleware `auth` otomatis mengarahkan ke halaman login dulu.
+- **3 kartu fitur** ("Deteksi Fokus", "Gesture Tangan", "Riwayat Belajar"): ikon ubin + judul + deskripsi, lalu "kaki" kartu yang berbeda-beda — strip statistik bergaris progres (98.4%), pil teks (lambaikan tangan), dan pil split (+38% / 7 hari terakhir).
+- **Baris showcase**: kiri kartu "Webcam Stream HUD Preview" (titik hijau + badge "Live Inference" + area placeholder bergaris putus-putus), kanan kolom berisi kartu "Privasi Terjaga Tanpa Video Cloud" dan kartu "Istirahat Cerdas Berbasis Sains".
+- **Kartu CTA** penutup: judul "Siap mengubah ritme belajarmu hari ini?" + tombol yang labelnya berbeda — tamu "Buka Ruang Fokus", user "Buka Sesi Belajar" (keduanya ke `sesi.aturan`).
+
+**2. `about.blade.php` — satu file, tanpa cabang login.**
+Strukturnya: judul "Tentang TeBel" + garis bawah gradien → paragraf utama dengan **drop cap** huruf "T" besar mengambang di kiri → kartu banner privasi (ikon perisai) → 3 kartu nilai ("Lokal & Privat", "Bebas Distraksi", "Kendali Gestur") → kartu ajakan "Siap Memulai Sesi Belajar?" dengan tombol "Konfigurasi Sesi" (juga ke `sesi.aturan`). Versi Guest dan User persis sama, jadi cukup satu file.
+
+**3. Kenapa kata "Pomodoro" saya ganti.**
+Brief §3.2 melarang keras kata itu muncul di UI (alasan: itu nama teknik milik orang lain). Di PNG tertulis "ritme Pomodoro adaptif" — sesuai instruksi brief, teksnya saya ganti jadi "ritme belajar-istirahat adaptif". Ada 2 tempat: paragraf About, dan kartu "Kendali Gestur" ("siklus Pomodoro" → "siklus fokus-istirahat"). Test `test_public_pages_never_mention_the_forbidden_timer_name` mengunci supaya kata itu tidak pernah muncul kembali.
+
+**4. Warna baru `--live` di `:root`.**
+Titik hijau di sebelah "Webcam Stream HUD Preview" di PNG berwarna hijau terang (#22C55E) — tidak ada token yang pas (hijau status terlalu gelap). Karena warna ini memang ada di PNG, saya boleh menambahkannya asal dicatat (aturan §5.3) — jadinya token `--live`, dipakai hanya untuk titik itu.
+
+### Alur data / alur kerja
+```
+GET /  (route 'home', Route::view) → view home.blade.php
+  ├─ tamu  → 1 tombol hero + "Buka Ruang Fokus"
+  └─ login → 2 tombol hero + "Buka Sesi Belajar"
+  semua tombol Mulai/Buka → route('sesi.aturan')
+       └─ tamu  → middleware auth → redirect /masuk → login → balik ke /sesi/aturan
+       └─ login → halaman aturan sesi (Fase 4)
+
+GET /about (route 'about', Route::view) → view about.blade.php (satu versi)
+  tombol "Konfigurasi Sesi" → route('sesi.aturan') (alur sama seperti di atas)
+```
+
+### Cara menjalankan dan mengetes
+```bash
+npm run build                # sukses, CSS 26 KB
+php artisan test --compact   # 17 tests, 17 passed, 78 assertions
+vendor/bin/pint --dirty      # bersih
+php artisan serve            # buka http://127.0.0.1:8000
+```
+Yang harus terlihat di browser:
+1. Sebagai **tamu**: buka `/` → hero 1 tombol, kartu CTA "Buka Ruang Fokus"; klik "Mulai Sesi Belajar" → diarahkan ke `/masuk`.
+2. Klik **About** → judul "Tentang TeBel", paragraf ber-huruf-awal besar "T", 3 kartu nilai, tombol "Konfigurasi Sesi".
+3. **Login**, lalu buka `/` lagi → sekarang hero punya 2 tombol dan kartu CTA berubah jadi "Buka Sesi Belajar".
+4. Coba `Ctrl+F` di halaman About → kata "Pomodoro" tidak ada (yang ada "belajar-istirahat").
+
+### Yang berbeda dari desain / keputusan yang saya ambil
+1. **Judul hero H1 60px (bukan 64px)** supaya patahan baris sama persis dengan PNG: "Belajar fokus, tanpa" di baris 1, "*drama distraksi.*" di baris 2.
+2. **Foto HUD = placeholder** berlabel "Pratinjau webcam HUD akan tampil di sini" (keputusan #6 milikmu) — foto asli menyusul.
+3. **"siklus Pomodoro" → "siklus fokus-istirahat"** di kartu Kendali Gestur — di PNG masih tertulis Pomodoro, tapi larangan §3.2 menang atas PNG.
+4. **Token `--live` (#22C55E) ditambahkan** — satu-satunya warna baru; sumbernya warna titik di PNG, dicatat sesuai aturan §5.3.
+5. **Tombol CTA & hero memakai `.btn-primary`** (#0F766E) — warna di PNG sangat dekat dengan token `--primary-btn`; tidak ada warna baru dibuat.
+6. **Screenshot versi User** tidak diambil (headless Chrome tidak punya sesi login); perbedaannya sudah diuji lewat test (`assertSee 'Pelajari Cara Kerja'` / `'Buka Sesi Belajar'`).
+
+### Masalah yang belum selesai / risiko
+1. **Foto asli HUD belum ada** — placeholder terlihat jelas beda dari PNG (wajar, sesuai keputusan). Aset foto = PR Fase 7/terakhir.
+2. **Burger menu (<640px) belum dibuat** — nav masih horizontal penuh; di 768px masih muat, tapi di ~390px akan sempit. Ini PR perbaikan navbar (Fase 1) — mau saya kerjakan di awal Fase 3 atau Fase 7 (QA responsif)?
+3. **Screenshot Home/About hanya versi tamu** di 1280px + Home 768px; versi login dan 390px menyusul di Fase 7.
+4. `/riwayat` masih closure sementara (Fase 3).
+
+### Pertanyaan untuk Kristo (kalau ada)
+1. Perbandingan Home & About versi tamu sudah sangat mirip PNG — **coba buka `/` dan `/about` di browser kamu**, ada bagian yang menurutmu meleset?
+2. **Burger menu** untuk layar kecil: kerjakan sekarang (awal Fase 3) atau tunda ke QA Fase 7?

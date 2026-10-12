@@ -74,6 +74,7 @@
   --info-dark: #004B73;
   --info-soft: #CCE5FF;
   --warning: #D97706;
+  --live: #22C55E; /* titik hijau "live" pada kartu HUD Home (warna ini ada di PNG desain) */
 
   /* Bentuk */
   --radius-sm: 8px;
@@ -342,4 +343,230 @@ button { font-family: inherit; }
   z-index: 70; padding: 10px 18px; border-radius: var(--radius-pill);
   background: var(--primary); color: #fff;
   font-size: 14px; font-weight: 500; box-shadow: var(--shadow-lg);
+}
+
+/* ===== Ikon berbentuk ubin (fitur Home & nilai About) ===== */
+.icon-tile {
+  width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
+  background: var(--surface-1); color: var(--primary-btn);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.icon-tile .material-symbols-outlined { font-size: 22px; }
+.icon-tile-lg { width: 48px; height: 48px; border-radius: 12px; }
+
+/* Label kecil huruf kapital ("PILAR INTI TEBEL", "STUDI TENANG") */
+.eyebrow {
+  font-size: 12px; font-weight: 700; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--primary-btn);
+}
+
+/* ===== Home — kartu hero ===== */
+.hero-home {
+  margin-top: 40px; padding: 88px 32px; text-align: center;
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(90% 120% at 100% 45%, rgba(156, 242, 232, .38), transparent 55%),
+    radial-gradient(70% 100% at 0% 100%, rgba(204, 229, 255, .7), transparent 60%),
+    linear-gradient(180deg, #F3FAFF 0%, #F8F9FF 100%);
+}
+.hero-title {
+  max-width: 660px; margin: 0 auto;
+  font-size: clamp(36px, 4.7vw, 60px); font-weight: 700;
+  line-height: 1.12; letter-spacing: -1px; color: var(--ink);
+}
+.hero-title em { font-style: italic; color: var(--primary-btn); }
+.hero-sub {
+  max-width: 600px; margin: 22px auto 0;
+  font-size: 16px; line-height: 1.6; color: var(--text);
+}
+.hero-actions {
+  margin-top: 36px; display: flex; flex-wrap: wrap;
+  justify-content: center; gap: 12px;
+}
+
+/* ===== Home — judul bagian & 3 kartu fitur ===== */
+.home-section { margin-top: 64px; }
+.section-title {
+  margin-top: 8px; font-size: 36px; font-weight: 700;
+  line-height: 1.2; letter-spacing: -.5px; color: var(--ink);
+}
+.feature-grid {
+  margin-top: 28px; display: grid;
+  grid-template-columns: repeat(3, 1fr); gap: 24px;
+}
+.feature-card {
+  display: flex; flex-direction: column; padding: 24px;
+  background: #fff; border: 1px solid var(--surface-3);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+}
+.feature-card h3 {
+  margin-top: 16px; font-size: 18px; font-weight: 600;
+  line-height: 1.4; color: var(--ink);
+}
+.feature-card > p {
+  flex: 1; margin-top: 8px;
+  font-size: 14px; line-height: 1.62; color: var(--text);
+}
+.feature-stat {
+  margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line-soft);
+}
+.feature-stat-row {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; color: var(--muted);
+}
+.feature-stat-row strong { font-size: 12px; font-weight: 700; color: var(--ink); }
+.progress-track {
+  margin-top: 8px; height: 6px; overflow: hidden;
+  background: var(--surface-2); border-radius: var(--radius-pill);
+}
+.progress-fill {
+  height: 100%; background: var(--primary-btn); border-radius: var(--radius-pill);
+}
+.feature-pill {
+  margin-top: 20px; padding: 8px 12px; border-radius: var(--radius-pill);
+  display: flex; align-items: center; gap: 8px;
+  background: var(--surface-1);
+  font-size: 13px; font-weight: 500; color: var(--ink);
+}
+.feature-pill .material-symbols-outlined { font-size: 18px; color: var(--primary-btn); }
+.feature-pill-split { justify-content: space-between; }
+.feature-pill-main {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--primary-btn); font-weight: 600;
+}
+.feature-pill-side { font-size: 12px; font-weight: 500; color: var(--muted); }
+
+/* ===== Home — baris showcase (kartu HUD + kartu privasi) ===== */
+.showcase-grid {
+  margin-top: 64px; display: grid;
+  grid-template-columns: 1.55fr 1fr; gap: 24px; align-items: start;
+}
+.hud-card {
+  padding: 16px; background: #fff;
+  border: 1px solid var(--surface-3); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+.hud-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 12px;
+}
+.hud-title {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 14px; font-weight: 600; color: var(--ink);
+}
+.live-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--live); box-shadow: 0 0 0 3px rgba(34, 197, 94, .15);
+}
+.live-badge {
+  padding: 4px 10px; border-radius: var(--radius-pill);
+  background: var(--surface-2); font-size: 12px; font-weight: 600; color: var(--text);
+}
+/* Placeholder foto HUD — keputusan Kristo #6: foto asli menyusul */
+.hud-media {
+  aspect-ratio: 16 / 10; padding: 24px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background: linear-gradient(135deg, var(--surface-2), var(--surface-1));
+  border: 1px dashed var(--line); border-radius: var(--radius-sm);
+}
+.hud-media .material-symbols-outlined { font-size: 40px; color: var(--muted); }
+.hud-media p { max-width: 320px; font-size: 13px; color: var(--muted); }
+
+.showcase-side { display: flex; flex-direction: column; gap: 16px; }
+.priv-card { padding: 24px; background: var(--surface-1); border-radius: var(--radius-md); }
+.priv-card h3 {
+  margin-top: 10px; font-size: 18px; font-weight: 600;
+  line-height: 1.4; color: var(--ink);
+}
+.priv-card p { margin-top: 10px; font-size: 14px; line-height: 1.62; color: var(--text); }
+.science-card {
+  display: flex; gap: 14px; padding: 20px;
+  background: #fff; border: 1px solid var(--surface-3);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+}
+.science-card h4 { font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--ink); }
+.science-card p { margin-top: 6px; font-size: 13px; line-height: 1.6; color: var(--text); }
+
+/* ===== Home — kartu ajakan penutup ===== */
+.cta-card {
+  margin: 64px 0 80px; padding: 56px 32px; text-align: center;
+  background: var(--surface-1); border-radius: var(--radius-xl);
+}
+.cta-card h2 { font-size: 36px; font-weight: 700; line-height: 1.2; color: var(--ink); }
+.cta-card p {
+  max-width: 560px; margin: 12px auto 0;
+  font-size: 15px; line-height: 1.6; color: var(--text);
+}
+.cta-card .btn { margin-top: 28px; }
+
+/* ===== About — judul, paragraf awal, dan drop cap ===== */
+.about-hero { position: relative; padding-top: 56px; text-align: center; }
+.about-hero::before {
+  content: ''; position: absolute; inset: -20px 15% auto; height: 260px;
+  background: radial-gradient(60% 100% at 50% 0%, rgba(156, 242, 232, .28), transparent 70%);
+  pointer-events: none;
+}
+.about-title {
+  position: relative;
+  font-size: clamp(36px, 5vw, 64px); font-weight: 700;
+  letter-spacing: -1px; color: var(--ink);
+}
+.about-title span { color: var(--primary-btn); }
+.about-underline {
+  width: 56px; height: 4px; margin: 20px auto 0; border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--teal-soft), var(--primary-btn));
+}
+.about-lead {
+  max-width: 760px; margin: 40px auto 0;
+  font-size: 18px; line-height: 1.7; color: var(--text);
+}
+.drop-cap {
+  float: left; margin: 6px 10px 0 0;
+  font-size: 3.2em; line-height: .9; font-weight: 600; color: var(--ink);
+}
+.privacy-banner {
+  max-width: 760px; margin: 32px auto 0; padding: 24px;
+  display: flex; gap: 16px;
+  background: var(--surface-1); border-radius: var(--radius-md);
+}
+.privacy-banner h3 { font-size: 18px; font-weight: 600; line-height: 1.4; color: var(--ink); }
+.privacy-banner p { margin-top: 8px; font-size: 14px; line-height: 1.62; color: var(--text); }
+
+/* ===== About — 3 kartu nilai ===== */
+.value-grid {
+  max-width: 760px; margin: 32px auto 0; display: grid;
+  grid-template-columns: repeat(3, 1fr); gap: 16px;
+}
+.value-card {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 28px 20px; text-align: center;
+  background: #fff; border: 1px solid var(--surface-3);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+}
+.value-card h3 { margin-top: 14px; font-size: 18px; font-weight: 600; color: var(--ink); }
+.value-card p { margin-top: 8px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+
+/* ===== About — kartu ajakan penutup ===== */
+.about-cta {
+  max-width: 760px; margin: 32px 0 80px; padding: 32px;
+  display: flex; align-items: center; justify-content: space-between; gap: 24px;
+  background: var(--surface-1); border-radius: var(--radius-md);
+}
+.about-cta h3 { font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+.about-cta p {
+  max-width: 380px; margin-top: 8px;
+  font-size: 14px; line-height: 1.6; color: var(--text);
+}
+
+/* ===== Responsif halaman Home & About (Bagian 5.6) ===== */
+@media (max-width: 1024px) {
+  .feature-grid { grid-template-columns: 1fr 1fr; }
+  .showcase-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .hero-home { padding: 48px 20px; }
+  .feature-grid, .value-grid { grid-template-columns: 1fr; }
+  .section-title, .cta-card h2 { font-size: 28px; }
+  .cta-card { padding: 40px 20px; }
+  .about-cta { flex-direction: column; align-items: flex-start; }
 }
