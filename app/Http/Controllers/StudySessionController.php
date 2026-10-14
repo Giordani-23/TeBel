@@ -4,14 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreStudySessionRequest;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 
 class StudySessionController extends Controller
 {
     /**
-     * Simpan hasil sesi belajar (dipanggil mesin timer di Fase 6 lewat fetch).
+     * Simpan hasil sesi belajar — dipanggil form halaman review (HTML)
+     * atau fetch mesin timer (JSON, Fase 6).
      * user_id selalu dari auth, focus_percent dihitung ulang di server.
      */
-    public function store(StoreStudySessionRequest $request): JsonResponse
+    public function store(StoreStudySessionRequest $request): JsonResponse|RedirectResponse
     {
         $data = $request->safe()->only([
             'subject',
@@ -37,6 +39,12 @@ class StudySessionController extends Controller
             ? (int) round($data['focus_seconds'] / $data['study_seconds'] * 100)
             : 0;
         $session->save();
+
+        if (! $request->expectsJson()) {
+            return redirect()
+                ->route('home')
+                ->with('status', 'Sesi belajar tersimpan. Kerja bagus!');
+        }
 
         return response()->json([
             'message' => 'Sesi belajar tersimpan.',

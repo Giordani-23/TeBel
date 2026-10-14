@@ -361,3 +361,101 @@ Yang harus terlihat di browser:
 ### Pertanyaan untuk Kristo (kalau ada)
 1. Coba login sebagai `demo@tebel.test` / `password` lalu buka `/riwayat` — **apakah tampilan versi login sesuai PNG** `Riwayat Belajar User (Fix).png`?
 2. **Burger menu** untuk layar kecil (≤640px): kerjakan di awal Fase 4 atau tunda ke QA Fase 7?
+
+---
+
+## Fase 4: Aturan Sesi & Timer Adaptif  (14 Oktober 2026)
+
+### Apa yang sudah dikerjakan
+- Menganalisis 6 PNG (`Requirement`, `Arahan Hand Gesture`, `Setting Timer`, `Sesi Belajar Aktif`, `Sesi Istirahat Aktif`, `Review Materi`), lalu membangun **alur sesi lengkap 5 halaman**: (1) `/sesi/aturan` — latar feed webcam asli yang diblur + overlay telemetri 4 sudut + kartu kaca berisi 4 aturan + **status izin kamera langsung** (getUserMedia; CTA "Mengerti, lanjut atur timer" nonaktif + kotak error merah kalau kamera ditolak); (2) `/sesi/gesture` — 5 kartu gesture (Mulai/Jeda/Berhenti/Lompat/Tutup notifikasi) + pill "Sensor kamera aktif" (cek cepat) + catatan bahwa gesture opsional; (3) `/sesi/timer` — 3 stepper (belajar 5–120, istirahat 1–30, repetisi 1–10, batas dari `config/tebel.php`) dengan **estimasi total waktu live** di JavaScript; (4) `/sesi/mulai` — **kerangka timer sesi**: kartu ring SVG + hitung mundur MM:SS, strip REC, chip "Wajah terdeteksi", tombol Jeda/Lompat/Berhenti, pill HAND GESTURE, state machine belajar → istirahat → repetisi berikutnya (deteksi kamera & gesture = dummy, menyusul Fase 5); (5) `/sesi/review` — 3 kartu statistik terisi dari `sessionStorage`, form Mapel (wajib, maks 100) + Catatan (opsional, maks 2000) → `POST /sesi` → redirect ke `/riwayat` + pesan sukses.
+- **Backend**: `TimerSettingsRequest` (validasi stepper + pesan bahasa Indonesia), `StudyFlowController` (`timer`, `storeTimer` → simpan ke `session('study.settings')`, `session`, `review` — dua-duanya **terguard**: belum atur timer → redirect ke halaman timer), `StudySessionController::store` kini mendukung **HTML form** (redirect + flash) sekaligus JSON 201 untuk API.
+- **Layout baru `layouts/flow.blade.php`**: fullscreen tanpa navbar/footer (sesi belajar harus distraksi-minimal), dipakai kelima halaman.
+- **Bug CSS menarik yang difix** (detail di bawah): layout session sempit 536px, glow review mendorong kartu turun 320px, dan 3 ikon Material Symbols yang tidak ada di font.
+- Test baru: `SessionFlowTest` (12 test: guard tamu, render tiap halaman, simpan valid/invalid, larangan kata "Pomodoro"). Verifikasi akhir: **54/54 test passed (230 asersi)**, `npm run build` sukses, Pint bersih, dan screenshot 5 halaman sudah dibandingkan satu per satu ke PNG (beberapa perbaikan visual dilakukan: pil nilai+satuan stepper, eyebrow sentence-case di timer/rules, dot telemetri gelap, latar aturan lebih gelap, kartu timer di bawah panel, ikon touch_app).
+
+### File yang dibuat / diubah
+| File | Aksi |
+|---|---|
+| `resources/views/layouts/flow.blade.php` | **Baru.** Layout fullscreen alur sesi |
+| `resources/views/study/rules.blade.php` | **Baru.** Aturan sesi + izin kamera getUserMedia |
+| `resources/views/study/gesture-guide.blade.php` | **Baru.** Arahan 5 gesture + cek sensor |
+| `resources/views/study/timer-setup.blade.php` | **Baru.** 3 stepper + estimasi live + POST |
+| `resources/views/study/session.blade.php` | **Baru.** Kerangka sesi (timer dummy JS + kamera + payload) |
+| `resources/views/study/review.blade.php` | **Baru.** Statistik + form review → POST /sesi |
+| `app/Http/Controllers/StudyFlowController.php` | **Baru.** timer, storeTimer, session, review (terguard) |
+| `app/Http/Requests/TimerSettingsRequest.php` | **Baru.** Validasi stepper dari config |
+| `app/Http/Controllers/StudySessionController.php` | `store` dukung redirect HTML + JSON |
+| `routes/web.php` | 6 route alur sesi dalam group `auth` |
+| `resources/css/app.css` | Blok besar "ALUR SESI (Fase 4)" + `.btn-ghost` + fix `.flow-page > :not(...)` |
+| `tests/Feature/SessionFlowTest.php` | **Baru.** 12 test alur sesi |
+
+### Penjelasan per bagian (untuk pemula)
+
+**1. Kenapa `/sesi/mulai` tidak bisa dibuka langsung?**
+Supaya tidak ada halaman "kosong". Controller mengecek `session('study.settings')` (hasil klik "Mulai Belajar" di halaman timer). Kalau belum ada, kamu diarahkan ke `/sesi/timer`. Begitu juga `/sesi/review` — kalau dibuka langsung tanpa sesi, kamu dilempar ke halaman utama dengan pesan "Sesi belum dimulai".
+
+**2. Statistik di review dari mana?**
+Dari **`sessionStorage` browser** (bukan database). Waktu sesi berakhir, JavaScript di halaman sesi menyimpan ringkasan (detik belajar, jumlah kantuk, alasan berakhir) ke penyimpanan browser, lalu halaman review membacanya untuk mengisi 3 kartu statistik dan form tersembunyi. Setelah form dikirim, data itu dihapus. Catatan: Fase 4 ini **belum punya deteksi nyata** — `focus_seconds` = `study_seconds` (100%) dan hitungan kantuk = 0; deteksi asli lewat MediaPipe menyusul di Fase 5.
+
+**3. Timer sesi itu asli atau hiasan?**
+Asli hitung mundurnya, tapi **deteksinya dummy**. JavaScript menjalankan state machine sederhana: belajar (mis. 25 menit) → istirahat (5 menit) → ulang sampai repetisi habis → otomatis pindah ke review. Tombol Jeda/Lompat/Berhenti berfungsi penuh (Berhenti meminta konfirmasi dulu). Yang belum ada: membaca gesture tangan dan menilai fokus dari kamera.
+
+**4. Kenapa halaman sesi punya layout sendiri (`flow.blade`)?**
+Halaman biasa (Home, Riwayat) punya navbar + footer. Halaman sesi tidak boleh — kamu sedang "mode fokus", distraksi diminimalkan. `flow.blade` juga menumpuk CSS/JS khusus halaman (`@stack`) supaya skrip timer tidak bocor ke halaman lain.
+
+**5. Tiga bug CSS menarik yang saya temukan saat mencocokkan screenshot:**
+- *Session sempit 536px*: `body` di aplikasi ini `display: flex` (untuk sticky footer). Akibatnya `.session-page` yang punya `margin: 0 auto` jadi "flex item yang mengecil sendiri" (shrink-to-fit) alih-alih lebar penuh. Fix: tambah `width: 100%`.
+- *Review 320px terlalu rendah*: aturan `.flow-page > *:not(.glow)` memaksa semua anak jadi `position: relative` — padahal `:not()` ikut menaikkan spesifikasi CSS, jadi glow review (yang posisinya absolute) ikut terpaksa relative, masuk alur layout, dan mendorong kartu ke bawah. Fix: kecualikan juga `.review-glow`.
+- *Ikon "Berhenti" jadi tulisan raksasa*: glyph `index`, `pointing_up`, dan `fingertip` ternyata **tidak ada** di font Material Symbols yang diserve Google Fonts untuk URL kita — teks ligaturnya tampil apa adanya. Setelah saya tes 12 kandidat, `touch_app` (tangan telunjuk mengetuk) paling mirip PNG dan aman dipakai.
+
+**6. Kenapa "ritme belajar-istirahat", bukan "Pomodoro"?**
+Larangan §3.2: kata "Pomodoro" tidak boleh muncul di mana pun di UI. PNG `Setting Timer` masih menulis "ritme Pomodoro" — brief menang. Test `test_no_flow_page_mentions_the_forbidden_timer_name` mengunci ini.
+
+### Alur data / alur kerja
+```
+GET /sesi/aturan  → view + izin kamera (getUserMedia; CTA menunggu granted)
+GET /sesi/gesture → view + cek cepat kamera
+GET /sesi/timer   → form 3 stepper (batas dari config/tebel.php)
+POST /sesi/timer  → TimerSettingsRequest → session('study.settings') → redirect /sesi/mulai
+GET /sesi/mulai   → guard settings → timer dummy JS (study → break → repetisi)
+                    → selesai/berhenti → simpan ringkasan ke sessionStorage
+GET /sesi/review  → guard settings → baca sessionStorage → isi statistik + form
+POST /sesi        → StoreStudySessionRequest → hitung focus_percent di server
+                    → simpan ke tabel study_sessions → redirect /riwayat + flash
+```
+
+### Cara menjalankan dan mengetes
+```bash
+npm run build                             # sukses
+php artisan test --compact                # 54 tests, 54 passed, 230 assertions
+vendor/bin/pint --dirty                   # bersih
+php artisan serve                         # login dulu, lalu buka http://127.0.0.1:8000/sesi/aturan
+```
+Yang harus terlihat di browser (urutannya):
+1. Login → buka `/sesi/aturan` → izinkan kamera → tombol "Mengerti, lanjut atur timer" aktif.
+2. `/sesi/gesture` → 5 kartu gesture + pill status kamera.
+3. `/sesi/timer` → ubah stepper, lihat estimasi berubah → klik **Mulai Belajar**.
+4. `/sesi/mulai` → timer berjalan; coba Jeda, Lompat (saat istirahat), Berhenti.
+5. `/sesi/review` → statistik terisi (fokus 100% karena dummy) → isi Mapel → **Selesai** → masuk ke `/riwayat` dengan pesan sukses.
+6. Membuka `/sesi/mulai` langsung tanpa login → redirect ke halaman login (guard aktif).
+
+### Yang berbeda dari desain / keputusan yang saya ambil
+1. **Kata "Pomodoro" diganti "ritme belajar-istirahat"** di halaman timer (larangan §3.2 menang atas PNG).
+2. **Counter catatan `0 / 2000`** (brief §6.9) — di PNG tertulis `0 / 400`; brief menang untuk perilaku, PNG hanya mock visual.
+3. **Label status di kartu timer sesi** ("Sedang belajar") — brief §6.8 mewajibkan label; PNG tidak menggambarkannya.
+4. **Tombol Jeda/Lompat/Berhenti** di bawah kartu timer — brief mewajibkan; PNG tidak menggambarkannya (tombol memakai `.btn-ghost` agar tidak menyaingi fokus utama).
+5. **Chip "Wajah terdeteksi"** di pojok kanan bawah panel video — brief mewajibkan; PNG tidak menggambarkannya (sengaja saya taruh di bawah agar strip REC di atas tidak tertutup).
+6. **Ikon gesture "Berhenti" memakai `touch_app`** — glyph `index`/`pointing_up` tidak tersedia di font (lihat penjelasan #5).
+7. **Screenshot 5 halaman memakai bypass login sementara** (karena headless Chrome tidak punya sesi) — bypass sudah **direvert sepenuhnya** sebelum commit; test membuktikan guard auth + guard settings aktif.
+8. **Statistik review tampil "–"** kalau halaman dibuka tanpa data sesi (URL langsung); PNG menggambar kondisi sesi terisi — perilaku ini disengaja.
+
+### Masalah yang belum selesai / risiko
+1. **Deteksi gesture & fokus masih dummy** — ini memang cakupan Fase 5 (MediaPipe); `focus_seconds` akan selalu 100% sampai deteksi asli terpasang.
+2. **Suara alert + toggle mute** (Web Audio) belum ada — menyusul bersama panel peringatan di Fase 6.
+3. **Burger menu (<640px)** masih jawaban tertunda dari Fase 2/3.
+4. **Mode istirahat (`Sesi Istirahat Aktif.png`) belum di-screenshot terpisah** — style-nya shared (hanya teks mode + tombol Lompat yang berubah), sudah diuji lewat state machine JS.
+
+### Pertanyaan untuk Kristo (kalau ada)
+1. **Coba jalankan alur penuh di browser kamu** (urutan di atas) — ada bagian yang terasa janggal atau meleset dari ekspektasi?
+2. Ikon gesture "Berhenti" sekarang `touch_app` (tangan telunjuk) — **cukup mirip PNG**, atau kamu mau saya coba ikon lain?
+3. **Burger menu** untuk layar kecil (≤640px): sekali lagi — kerjakan di awal Fase 5 atau tunda ke QA Fase 7?

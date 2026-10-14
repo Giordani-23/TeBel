@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\RiwayatController;
+use App\Http\Controllers\StudyFlowController;
 use App\Http\Controllers\StudySessionController;
 use Illuminate\Support\Facades\Route;
 
@@ -28,12 +29,18 @@ Route::post('/keluar', [AuthController::class, 'logout'])->middleware('auth')->n
 
 /*
  * Alur sesi + data riwayat — wajib login.
- * View alur sesi masih skeleton, logika diisi Fase 4+.
+ * Fase 4: aturan → gesture → timer → sesi (kerangka) → review.
  * Route bernama login harus ada agar redirect otomatis middleware 'auth' jalan.
  */
 Route::middleware('auth')->group(function () {
     Route::view('/sesi/aturan', 'study.rules')->name('sesi.aturan');
-    Route::view('/sesi/mulai', 'study.session')->name('sesi.mulai');
+    Route::view('/sesi/gesture', 'study.gesture-guide')->name('sesi.gesture');
+
+    Route::get('/sesi/timer', [StudyFlowController::class, 'timer'])->name('sesi.timer');
+    Route::post('/sesi/timer', [StudyFlowController::class, 'storeTimer'])->name('sesi.timer.store');
+
+    Route::get('/sesi/mulai', [StudyFlowController::class, 'session'])->name('sesi.mulai');
+    Route::get('/sesi/review', [StudyFlowController::class, 'review'])->name('sesi.review');
 
     // Ekspor didefinisikan sebelum {session} supaya tidak tertangkap binding.
     Route::get('/riwayat/ekspor', [RiwayatController::class, 'export'])->name('riwayat.export');
