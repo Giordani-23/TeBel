@@ -34,7 +34,8 @@ Route::post('/keluar', [AuthController::class, 'logout'])->middleware('auth')->n
  */
 Route::middleware('auth')->group(function () {
     Route::view('/sesi/aturan', 'study.rules')->name('sesi.aturan');
-    Route::view('/sesi/gesture', 'study.gesture-guide')->name('sesi.gesture');
+    Route::post('/sesi/aturan', [StudyFlowController::class, 'storeRules'])->name('sesi.aturan.store');
+    Route::get('/sesi/gesture', [StudyFlowController::class, 'gesture'])->name('sesi.gesture');
 
     Route::get('/sesi/timer', [StudyFlowController::class, 'timer'])->name('sesi.timer');
     Route::post('/sesi/timer', [StudyFlowController::class, 'storeTimer'])->name('sesi.timer.store');

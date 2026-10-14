@@ -225,11 +225,15 @@
         }
     });
 
-    // Kamera: izin sudah diberikan di halaman aturan.
+    // Kamera: izin sudah diberikan di halaman aturan; kalau tiba-tiba tidak tersedia, kembali ke aturan.
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
+        navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: 'user' }, audio: false })
             .then(function (stream) { video.srcObject = stream; })
-            .catch(function () { /* fallback tampil otomatis di balik video */ });
+            .catch(function () {
+                window.location.replace(@json(route('sesi.aturan')));
+            });
+    } else {
+        window.location.replace(@json(route('sesi.aturan')));
     }
 
     window.addEventListener('pagehide', function () {
@@ -239,6 +243,7 @@
     });
 
     setMode('study');
+    setInterval(onTick, 1000);
 })();
 </script>
 @endpush

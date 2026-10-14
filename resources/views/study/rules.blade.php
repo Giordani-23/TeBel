@@ -78,9 +78,12 @@
                     </p>
                     <button type="button" class="btn btn-ghost btn-sm" id="cam-retry">Coba lagi</button>
                 </div>
-                <a href="{{ route('sesi.gesture') }}" class="btn btn-primary rules-cta" id="rules-cta" aria-disabled="true" tabindex="-1">
-                    Mengerti, lanjut <span class="material-symbols-outlined">arrow_forward</span>
-                </a>
+                <form method="POST" action="{{ route('sesi.aturan.store') }}" id="rules-form">
+                    @csrf
+                    <button type="submit" class="btn btn-primary rules-cta" id="rules-cta" aria-disabled="true" disabled>
+                        Mengerti, lanjut <span class="material-symbols-outlined">arrow_forward</span>
+                    </button>
+                </form>
             </div>
         </div>
     </div>
@@ -91,6 +94,7 @@
 <script>
 (function () {
     const video = document.querySelector('.rules-bg-video');
+    const form = document.getElementById('rules-form');
     const cta = document.getElementById('rules-cta');
     const statusEl = document.getElementById('cam-status');
     const errorEl = document.getElementById('cam-error');
@@ -102,7 +106,7 @@
         statusEl.classList.add('is-ok');
         errorEl.hidden = true;
         cta.setAttribute('aria-disabled', 'false');
-        cta.removeAttribute('tabindex');
+        cta.disabled = false;
     }
 
     function setDenied() {
@@ -110,7 +114,7 @@
         statusEl.classList.remove('is-ok');
         errorEl.hidden = false;
         cta.setAttribute('aria-disabled', 'true');
-        cta.setAttribute('tabindex', '-1');
+        cta.disabled = true;
     }
 
     async function requestCamera() {
@@ -134,13 +138,7 @@
         }
     }
 
-    cta.addEventListener('click', function (event) {
-        if (cta.getAttribute('aria-disabled') === 'true') {
-            event.preventDefault();
-        } else {
-            stopCamera();
-        }
-    });
+    form.addEventListener('submit', stopCamera);
 
     retryBtn.addEventListener('click', requestCamera);
     window.addEventListener('pagehide', stopCamera);

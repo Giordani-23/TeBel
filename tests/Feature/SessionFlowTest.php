@@ -19,6 +19,15 @@ class SessionFlowTest extends TestCase
         ];
     }
 
+    /** Sesi normal setelah lolos halaman aturan + mengatur timer. */
+    private function readySession(): array
+    {
+        return [
+            'study.camera_ok' => true,
+            'study.settings' => $this->settings(),
+        ];
+    }
+
     public function test_guest_is_redirected_to_login_from_every_flow_page(): void
     {
         foreach (['sesi.aturan', 'sesi.gesture', 'sesi.timer', 'sesi.mulai', 'sesi.review'] as $route) {
@@ -26,6 +35,9 @@ class SessionFlowTest extends TestCase
         }
 
         $this->post(route('sesi.timer.store'), $this->settings())
+            ->assertRedirect(route('login'));
+
+        $this->post(route('sesi.aturan.store'))
             ->assertRedirect(route('login'));
     }
 
@@ -40,7 +52,28 @@ class SessionFlowTest extends TestCase
             ->assertSee('Kamera harus tetap aktif sepanjang sesi berlangsung.')
             ->assertSee('Mengerti, lanjut')
             ->assertSee('Data video diproses di peramban lokal')
+            ->assertSee(route('sesi.aturan.store'), false)
             ->assertSee('getUserMedia', false);
+    }
+
+    public function test_rules_form_grants_camera_and_redirects_to_gesture(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('sesi.aturan.store'))
+            ->assertRedirect(route('sesi.gesture'));
+
+        $this->assertTrue(session('study.camera_ok'));
+    }
+
+    public function test_gesture_page_redirects_to_rules_without_camera(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('sesi.gesture'))
+            ->assertRedirect(route('sesi.aturan'));
     }
 
     public function test_gesture_page_renders_all_five_gestures(): void
@@ -48,6 +81,7 @@ class SessionFlowTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)
+            ->withSession(['study.camera_ok' => true])
             ->get(route('sesi.gesture'))
             ->assertOk()
             ->assertSee('Kenalan dulu sama gesture-nya')
@@ -58,11 +92,21 @@ class SessionFlowTest extends TestCase
             ->assertSee('opsional');
     }
 
+    public function test_timer_page_redirects_to_rules_without_camera(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('sesi.timer'))
+            ->assertRedirect(route('sesi.aturan'));
+    }
+
     public function test_timer_page_shows_defaults_and_estimate(): void
     {
         $user = User::factory()->create();
 
         $this->actingAs($user)
+            ->withSession(['study.camera_ok' => true])
             ->get(route('sesi.timer'))
             ->assertOk()
             ->assertSee('Atur sesi belajarmu')
@@ -78,6 +122,7 @@ class SessionFlowTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)
+            ->withSession(['study.camera_ok' => true])
             ->from(route('sesi.timer'))
             ->post(route('sesi.timer.store'), [
                 'study_minutes' => 50,
@@ -93,11 +138,23 @@ class SessionFlowTest extends TestCase
         ], session('study.settings'));
     }
 
+    public function test_timer_form_redirects_to_rules_without_camera(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('sesi.timer.store'), $this->settings())
+            ->assertRedirect(route('sesi.aturan'));
+
+        $this->assertNull(session('study.settings'));
+    }
+
     public function test_timer_form_rejects_out_of_range_values(): void
     {
         $user = User::factory()->create();
 
         $this->actingAs($user)
+            ->withSession(['study.camera_ok' => true])
             ->post(route('sesi.timer.store'), [
                 'study_minutes' => 300,
                 'break_minutes' => 0,
@@ -108,11 +165,22 @@ class SessionFlowTest extends TestCase
         $this->assertNull(session('study.settings'));
     }
 
+    public function test_session_page_redirects_to_rules_without_camera(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->withSession(['study.settings' => $this->settings()])
+            ->get(route('sesi.mulai'))
+            ->assertRedirect(route('sesi.aturan'));
+    }
+
     public function test_session_page_redirects_to_timer_without_settings(): void
     {
         $user = User::factory()->create();
 
         $this->actingAs($user)
+            ->withSession(['study.camera_ok' => true])
             ->get(route('sesi.mulai'))
             ->assertRedirect(route('sesi.timer'));
     }
@@ -122,7 +190,7 @@ class SessionFlowTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)
-            ->withSession(['study.settings' => $this->settings()])
+            ->withSession($this->readySession())
             ->get(route('sesi.mulai'))
             ->assertOk()
             ->assertSee('SESI BELAJAR AKTIF')
@@ -146,7 +214,7 @@ class SessionFlowTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)
-            ->withSession(['study.settings' => $this->settings()])
+            ->withSession($this->readySession())
             ->get(route('sesi.review'))
             ->assertOk()
             ->assertSee('Sesi selesai — ceritain yuk')
@@ -163,7 +231,7 @@ class SessionFlowTest extends TestCase
         $startedAt = now()->subMinutes(30);
 
         $this->actingAs($user)
-            ->withSession(['study.settings' => $this->settings()])
+            ->withSession($this->readySession())
             ->post(route('sesi.store'), [
                 'subject' => 'Algoritma Sorting',
                 'notes' => 'Latihan bubble sort vs merge sort.',
@@ -196,6 +264,7 @@ class SessionFlowTest extends TestCase
 
         foreach (['sesi.aturan', 'sesi.gesture', 'sesi.timer'] as $route) {
             $this->actingAs($user)
+                ->withSession(['study.camera_ok' => true])
                 ->get(route($route))
                 ->assertOk()
                 ->assertDontSee('Pomodoro', false);
@@ -203,7 +272,7 @@ class SessionFlowTest extends TestCase
 
         foreach (['sesi.mulai', 'sesi.review'] as $route) {
             $this->actingAs($user)
-                ->withSession(['study.settings' => $this->settings()])
+                ->withSession($this->readySession())
                 ->get(route($route))
                 ->assertOk()
                 ->assertDontSee('Pomodoro', false);

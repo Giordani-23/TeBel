@@ -11,9 +11,44 @@ use Illuminate\Http\RedirectResponse;
  */
 class StudyFlowController extends Controller
 {
-    /** Halaman Setting Timer — tampilkan nilai default dari config. */
-    public function timer(): View
+    /**
+     * Gerbang kamera: pengguna wajib lolos pemeriksaan izin kamera di halaman
+     * aturan sebelum masuk ke alur gesture/timer/sesi.
+     */
+    private function ensureCamera(): ?RedirectResponse
     {
+        if (! session()->has('study.camera_ok')) {
+            return redirect()->route('sesi.aturan');
+        }
+
+        return null;
+    }
+
+    /** Tandai kamera sudah dinyalakan di halaman aturan, lanjut ke arahan gesture. */
+    public function storeRules(): RedirectResponse
+    {
+        session(['study.camera_ok' => true]);
+
+        return redirect()->route('sesi.gesture');
+    }
+
+    /** Halaman Arahan Hand Gesture — hanya setelah kamera lolos. */
+    public function gesture(): View|RedirectResponse
+    {
+        if ($denied = $this->ensureCamera()) {
+            return $denied;
+        }
+
+        return view('study.gesture-guide');
+    }
+
+    /** Halaman Setting Timer — tampilkan nilai default dari config. */
+    public function timer(): View|RedirectResponse
+    {
+        if ($denied = $this->ensureCamera()) {
+            return $denied;
+        }
+
         $defaults = [
             'study_minutes' => (int) config('tebel.timer.study.default'),
             'break_minutes' => (int) config('tebel.timer.break.default'),
@@ -50,6 +85,10 @@ class StudyFlowController extends Controller
     /** Simpan pengaturan timer ke session lalu lanjut ke halaman sesi. */
     public function storeTimer(TimerSettingsRequest $request): RedirectResponse
     {
+        if ($denied = $this->ensureCamera()) {
+            return $denied;
+        }
+
         session([
             'study.settings' => [
                 'study_minutes' => $request->integer('study_minutes'),
@@ -61,9 +100,13 @@ class StudyFlowController extends Controller
         return redirect()->route('sesi.mulai');
     }
 
-    /** Halaman sesi aktif — wajib sudah ada pengaturan timer. */
+    /** Halaman sesi aktif — wajib kamera lolos dan pengaturan timer sudah ada. */
     public function session(): View|RedirectResponse
     {
+        if ($denied = $this->ensureCamera()) {
+            return $denied;
+        }
+
         $settings = session('study.settings');
 
         if (! $settings) {
