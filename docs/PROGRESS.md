@@ -459,3 +459,74 @@ Yang harus terlihat di browser (urutannya):
 1. **Coba jalankan alur penuh di browser kamu** (urutan di atas) — ada bagian yang terasa janggal atau meleset dari ekspektasi?
 2. Ikon gesture "Berhenti" sekarang `touch_app` (tangan telunjuk) — **cukup mirip PNG**, atau kamu mau saya coba ikon lain?
 3. **Burger menu** untuk layar kecil (≤640px): sekali lagi — kerjakan di awal Fase 5 atau tunda ke QA Fase 7?
+
+
+## Fase 5: Mesin Kamera & Deteksi MediaPipe  (14 Oktober 2026)
+
+### Apa yang sudah dikerjakan
+- **Fix 2 bug dari user** (commit terpisah `a9a8ae9`): (1) timer sesi tidak jalan — `setInterval(onTick, 1000)` belum pernah dipanggil; (2) kamera bisa dilewati — halaman sesi bisa dibuka tanpa izin kamera. Sekarang: gerbang kamera **server-side** (`ensureCamera()` di `StudyFlowController` → redirect ke `/sesi/aturan` kalau `session('study.camera_ok')` kosong) + CTA aturan berupa form POST yang menyetel flag. Burger menu (≤640px) **ditunda ke QA Fase 7** (keputusan user).
+- **Setup MediaPipe lokal**: `scripts/setup-mediapipe.mjs` (npm script `setup:mediapipe`) menyalin WASM ke `public/mediapipe/wasm/` dan mengunduh 2 model ke `public/models/` (`face_landmarker.task` + `gesture_recognizer.task`). Semua aset lokal — tidak ada panggilan CDN di runtime.
+- **8 modul JavaScript baru** di `resources/js/study/`:
+  - `config.js` — semua ambang deteksi (§6.12) di satu tempat: FPS wajah 12 / gesture 9, face_lost 2s, drowsy blink≥0.55 1.5s, yawn jaw≥0.6 1.5s, look_away ±25° 3s, coverage Δ>35 stabil 3s, gesture skor≥0.6 stabil 1s cooldown 2s, Berhenti tahan 2s, wave ≥3 perubahan arah/1.5s/amplitudo ≥8%.
+  - `camera.js` — `openCamera()` 1280×720 audio:false + pesan error ramah per jenis (ditolak / tidak ada / dipakai lain), `stopCamera()`.
+  - `vision.js` — `createVisionPipeline()`: FilesetResolver + FaceLandmarker (blendshapes + facial transformation matrix) + GestureRecognizer; coba delegate **GPU** dulu, jatuh ke **CPU** kalau gagal.
+  - `faceMetrics.js` — smoothing EMA eyeBlink/jawOpen/yaw; state bertahan drowsy/yawn/lookAway/faceLost (+return 1s); yaw dihitung dari kolom matriks transformasi (`atan2(-m[8], m[0])`) dengan fallback rasio hidung-pipi; output `focused` boolean.
+  - `faceCoverage.js` — heuristik "wajah tertutup": sampel warna pipi (lm50/280) vs mulut (lm6/164) saat kalibrasi 3 detik pertama, lalu jarak warna dipantau terus; Δ>35 stabil 3 detik → tertutup.
+  - `gestures.js` — 4 aksi dengan tombol padanan: Open_Palm=mulai, Closed_Fist=jeda, Pointing_Up=berhenti (**tahan 2 detik**), Victory=lompat; stabil 1s + skor≥0.6 + cooldown 2s. Return `{action, progress}` supaya progress bar tombol padanan bisa digerakkan.
+  - `waveDetector.js` — deteksi wave (wrist lm0): ≥3 perubahan arah kiri-kanan dalam 1.5s dengan amplitudo ≥8% → event `tebel:wave` (cooldown 3s). Wave = penanda "tutup notifikasi", TIDAK dikirim ke mesin sesi.
+  - `debugOverlay.js` — overlay monospace fixed top-left: FPS, metrik mentah, state tiap kondisi. Hanya aktif di `?debug=1` + `app()->isLocal()` (§6.13).
+  - `session-main.js` — entry point: buka kamera → play → load pipeline → RAF loop dengan throttle terpisah wajah (12fps) & gesture (9fps); hasil disebar sebagai **CustomEvent di `document`** (`tebel:engine`, `tebel:face`, `tebel:focus-state`, `tebel:condition`, `tebel:gesture`, `tebel:gesture-progress`, `tebel:wave`, `tebel:metrics`) supaya mesin timer (Fase 6) tinggal menyimak; `visibilitychange` → pause loop (jangan dihitung wajah hilang); `pagehide` → stop kamera + tutup pipeline; kamera gagal → redirect balik ke aturan.
+- **Integrasi halaman sesi**: `session.blade.php` — blok kamera inline lama **dihapus** (module pemilik kamera, hindari double-open → NotReadableError); `@push('head')` berisi `window.__TEBEL__ {debugAllowed, aturanUrl}` + `@vite('resources/js/study/session-main.js')`; inline timer menyimak `tebel:focus-state` → `focusSeconds` hanya naik saat `focusedNow` true (default true sampai engine siap — mulus ke Fase 6). CSS chip: `.is-lost` (dot abu) + `.is-loading` (teks muted).
+- **Bug yang ketemu saat smoke test**: `FaceLandmarker`/`GestureRecognizer` adalah **class** — `createWithFallback(FaceLandmarker, …)` melemper "Class constructor cannot be invoked without 'new'". Fix: bungkus jadi `(f, o) => FaceLandmarker.createFromOptions(f, o)`.
+- **Smoke test headless Chrome + kamera palsu** (`--use-fake-device-for-media-stream` via CDP Node): engine → `ready`, MediaPipe jalan (GPU WebGL + XNNPACK), overlay terisi semua baris, chip "Wajah tidak terdeteksi" (benar — kamera palsu tidak punya wajah), video tampil. Artefak smoke (`public/_smoke.html`) sudah dihapus.
+- Verifikasi akhir: **59/59 test passed (245 asersi)**, `npm run build` sukses (chunk `session-main` ter-generate), Pint bersih, `view:cache` sukses.
+
+### File yang dibuat / diubah
+| File | Aksi |
+|---|---|
+| `scripts/setup-mediapipe.mjs` | **Baru.** Salin WASM + unduh model ke public/ |
+| `package.json` | npm script `setup:mediapipe` |
+| `vite.config.js` | Input ketiga: `resources/js/study/session-main.js` |
+| `public/mediapipe/wasm/` | WASM lokal hasil setup |
+| `public/models/face_landmarker.task` | Model wajah lokal |
+| `public/models/gesture_recognizer.task` | Model gesture lokal |
+| `resources/js/study/config.js` | **Baru.** Semua ambang deteksi |
+| `resources/js/study/camera.js` | **Baru.** Lifecycle kamera |
+| `resources/js/study/vision.js` | **Baru.** Pipeline MediaPipe GPU→CPU |
+| `resources/js/study/faceMetrics.js` | **Baru.** Blink/jaw/yaw + state fokus |
+| `resources/js/study/faceCoverage.js` | **Baru.** Heuristik wajah tertutup |
+| `resources/js/study/gestures.js` | **Baru.** 4 aksi + progress tombol padanan |
+| `resources/js/study/waveDetector.js` | **Baru.** Deteksi wave |
+| `resources/js/study/debugOverlay.js` | **Baru.** Overlay ?debug=1 |
+| `resources/js/study/session-main.js` | **Baru.** Entry: loop + event |
+| `resources/views/study/session.blade.php` | Hapus kamera inline; @push head + vite entry + focus-state |
+| `resources/css/app.css` | `.session-face-chip.is-lost` / `.is-loading` |
+| `app/Http/Controllers/StudyFlowController.php` | + `ensureCamera()` + `storeRules()` (dari commit fix) |
+| `routes/web.php` | `POST /sesi/aturan` (dari commit fix) |
+| `tests/Feature/SessionFlowTest.php` | 12 test → guard kamera (dari commit fix; total 59 lintas file) |
+
+### Penjelasan per bagian (untuk pemula)
+
+**1. Apa itu MediaPipe dan kenapa modelnya diunduh sekali?**
+MediaPipe Tasks Vision adalah pustaka Google untuk menjalankan model kecerdasan buatan (pengenalan wajah, gesture, dll.) **langsung di peramban** lewat WebAssembly (WASM — format biner yang bisa dijalankan JavaScript dengan kecepatan mendekati program native). Komponennya: (a) **WASM** = mesin pikirnya, (b) **model `.task`** = "otak"-nya yang sudah dilatih, (c) **`FilesetResolver`** = pemandu yang memberi tahu pustaka di mana file WASM berada. Karena model dan WASM diunduh **sekali** lewat `npm run setup:mediapipe` lalu disalin ke `public/`, runtime tidak perlu internet — halaman sesi cukup memuat aset lokal.
+
+**2. GPU vs CPU delegate — apa bedanya?**
+Saat membuat detektor, kita menyetel `delegate: 'GPU'` (pakai kartu grafis lewat WebGL, lebih cepat) dengan fallback otomatis ke `'CPU'` (XNNPACK, jalan di mana saja). Di smoke test headless terlihat keduanya dipakai: wajah lewat GPU WebGL, gesture ada operasi CPU-only → XNNPACK. Di laptop user biasanya GPU jalan mulus.
+
+**3. Kenapa ada dua throttle FPS berbeda (wajah 12fps, gesture 9fps)?**
+Deteksi wajah butuh respons cepat (kantuk/menoleh harus terasa), sedangkan gesture butuh cukup stabil supaya tidak salah baca. `requestAnimationFrame` berjalan ~60x per detik; kita hanya **menjalankan model** setiap ~83ms (wajah) dan ~111ms (gesture) — sisanya loop hanya mengecek waktu. Ini standar agar CPU tidak terbakar.
+
+**4. Apa itu "blendshape" dan "facial transformation matrix"?**
+FaceLandmarker bisa mengeluarkan dua jenis data tambahan: (a) **blendshapes** — deretan skor 0–1 untuk setiap "otot wajah" (mis. `eyeBlinkLeft`, `jawOpen`), itulah yang kita pakai untuk kantuk & menguap; (b) **facial transformation matrix** — matriks matematika 4×4 posisi/rotasi kepala, dipakai untuk menakar sudut menoleh (yaw) lebih akurat daripada menebak dari jarak landmark.
+
+**5. Kenapa "wajah tertutup" pakai warna piksel, bukan model?**
+Model landmark tetap menemukan wajah walau tertutup masker, jadi deteksi tutup dibuat terpisah: saat **kalibrasi 3 detik pertama** kita "memotret" warna pipi (referensi kulit) dan warna area bawah hidung–dagu. Sepanjang sesi, bila warna area itu **jauh bergeser** dari referensi selama ≥3 detik, wajah dianggap tertutup. Sederhana, tidak butuh model tambahan, dan ambangnya bisa disetel di `config.js`.
+
+**6. Kenapa hasil deteksi disebar lewat event, bukan langsung mengubah DOM?**
+`session-main.js` tidak tahu-menahu soal mesin timer — ia hanya **mengumumkan fakta** ("wajah ada", "kantuk aktif", "gesture Jeda dikenali") lewat `CustomEvent` di `document`. Halaman sesi (dan nanti mesin Fase 6) tinggal **menyimak** dengan `addEventListener`. Pola ini membuat modul mudah diuji dan ditukar tanpa saling memutus.
+
+**7. Kenapa loop dijeda saat tab disembunyikan?**
+`visibilitychange`: begitu tab tidak terlihat, model berhenti dijalankan dan status "wajah hilang" **direset** — kalau tidak, pindah tab 5 detik akan dianggap siswa meninggalkan kamera (padahal mungkin hanya membuka aplikasi lain sebentar). Saat tab kembali, frame berikutnya langsung diproses lagi.
+
+### Catatan lanjut (Fase 6)
+Mesin timer (state machine belajar → istirahat → repetisi) sudah berjalan di inline script halaman sesi (Fase 4) dan kini **sudah punya data fokus nyata** (`focusSeconds` naik hanya saat `focusedNow`). Fase 6 tinggal: menyimak event `tebel:*` untuk (a) menahan/melanjutkan timer saat kantuk-panggil, (b) menghitung `drowsy_count`/`face_covered_count`/`face_lost_count`, (c) alarm visual+suara Web Audio, (d) tombol padanan gesture (progress bar dari `tebel:gesture-progress`), (e) menyimpan payload lengkap ke `sessionStorage` untuk review.

@@ -2,6 +2,16 @@
 
 @section('title', 'Sesi Belajar Aktif')
 
+@push('head')
+    <script>
+        window.__TEBEL__ = {
+            debugAllowed: @json(app()->isLocal()),
+            aturanUrl: @json(route('sesi.aturan')),
+        };
+    </script>
+    @vite('resources/js/study/session-main.js')
+@endpush
+
 @section('content')
 <div class="flow-page session-page">
     <header class="session-header">
@@ -88,7 +98,6 @@
     const btnPauseText = document.getElementById('btn-pause-text');
     const btnSkip = document.getElementById('btn-skip-break');
     const btnStop = document.getElementById('btn-stop');
-    const video = document.getElementById('session-video');
 
     const RING_CIRCUMFERENCE = 2 * Math.PI * 42;
     ringFill.style.strokeDasharray = String(RING_CIRCUMFERENCE);
@@ -101,6 +110,12 @@
     const startedAt = new Date();
     let studySeconds = 0;
     let focusSeconds = 0;
+    // Selama engine deteksi (Fase 5) belum siap, dianggap fokus seperti Fase 4.
+    let focusedNow = true;
+
+    document.addEventListener('tebel:focus-state', function (event) {
+        focusedNow = !!(event.detail && event.detail.focused);
+    });
 
     function pad(n) { return String(n).padStart(2, '0'); }
 
@@ -178,7 +193,9 @@
 
         if (mode === 'study') {
             studySeconds += 1;
-            focusSeconds += 1; // Fase 4: dummy — deteksi nyata menyusul di Fase 5
+            if (focusedNow) {
+                focusSeconds += 1;
+            }
         }
 
         remaining -= 1;
@@ -225,22 +242,8 @@
         }
     });
 
-    // Kamera: izin sudah diberikan di halaman aturan; kalau tiba-tiba tidak tersedia, kembali ke aturan.
-    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: 'user' }, audio: false })
-            .then(function (stream) { video.srcObject = stream; })
-            .catch(function () {
-                window.location.replace(@json(route('sesi.aturan')));
-            });
-    } else {
-        window.location.replace(@json(route('sesi.aturan')));
-    }
-
-    window.addEventListener('pagehide', function () {
-        if (video.srcObject) {
-            video.srcObject.getTracks().forEach(function (track) { track.stop(); });
-        }
-    });
+    // Kamera & deteksi dikelola modul resources/js/study/session-main.js (Fase 5).
+    // Kalau kamera tiba-tiba tidak tersedia, modul itu sendiri yang mengalihkan ke halaman aturan.
 
     setMode('study');
     setInterval(onTick, 1000);
