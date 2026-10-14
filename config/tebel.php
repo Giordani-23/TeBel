@@ -43,4 +43,12 @@ return [
         'good_threshold' => (int) env('TEBEL_FOCUS_GOOD', 70),
     ],
 
+    // Ambang analisis riwayat — dipakai service FocusInsight (Bagian 6.4)
+    'insight' => [
+        'min_sessions' => (int) env('TEBEL_INSIGHT_MIN_SESSIONS', 3),
+        'drowsy_threshold' => (int) env('TEBEL_INSIGHT_DROWSY', 2),
+        'face_lost_threshold' => (int) env('TEBEL_INSIGHT_FACE_LOST', 3),
+        'evening_hour' => (int) env('TEBEL_INSIGHT_EVENING_HOUR', 19),
+    ],
+
 ];

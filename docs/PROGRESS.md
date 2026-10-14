@@ -255,3 +255,109 @@ Yang harus terlihat di browser:
 ### Pertanyaan untuk Kristo (kalau ada)
 1. Perbandingan Home & About versi tamu sudah sangat mirip PNG — **coba buka `/` dan `/about` di browser kamu**, ada bagian yang menurutmu meleset?
 2. **Burger menu** untuk layar kecil: kerjakan sekarang (awal Fase 3) atau tunda ke QA Fase 7?
+
+---
+
+## Fase 3: Halaman Riwayat Belajar  (14 Oktober 2026)
+
+### Apa yang sudah dikerjakan
+- Menganalisis 2 PNG (`Riwayat Belajar Guest.png` & `Riwayat Belajar User (Fix).png`), lalu membangun halaman `/riwayat` lengkap: **tampilan tamu** (judul + widget "0 Sesi" + banner "Profil Tamu" + toolbar nonaktif + empty state "Masuk untuk mulai") dan **tampilan user login** (eyebrow "Arsip Aktivitas Kognitif", widget metrik bulan ini, kartu **Tren Fokus Sesi** dengan grafik SVG garis-isi, kartu **Tip Berdasarkan Analisis**, daftar kartu sesi + paginasi 10/halaman, kartu bawah privasi + "Mulai Sesi Fokus Baru").
+- **Backend penuh**: migrasi tabel `study_sessions` (skema §4.2), model + scope filter (`forUser`/`search`/`inRange`) + accessor label, relasi `User::studySessions()`, policy (hanya pemilik yang boleh lihat), `POST /sesi` (store) dengan validasi ketat + `focus_percent` dihitung ulang di server, `GET /riwayat/{id}` JSON untuk modal detail, dan **ekspor CSV** "Ekspor Log" (bonus sesuai PNG).
+- **Insight rule-based** `FocusInsight` (bukan AI, murni aturan — mudah dites): <3 sesi → "Belum cukup data"; mayoritas mengantuk + malam hari → saran pindah jadwal; mayoritas wajah hilang → saran posisi kamera; rata-rata ≥85% → pujian konsisten; selain itu → saran fluktuasi. Ambang batas di `config/tebel.php` bagian `insight`.
+- **Seeder demo** `DemoSeeder` (hanya environment local): user `demo@tebel.test` / password `password` + 6 sesi contoh tanggal & skor persis §7.4 — supaya kamu bisa langsung melihat tampilan versi login tanpa belajar dulu.
+- Test baru: `RiwayatTest` (11 test), `StudySessionStoreTest` (9 test), `FocusInsightTest` (5 test unit).
+- Verifikasi: **42/42 test passed (159 asersi)**, `npm run build` sukses, Pint bersih, `php artisan migrate` + seeder sukses di MySQL, dan screenshot tamu 1280px dibandingkan ke PNG — sudah sangat mirip (3 perbaikan visual dilakukan: glow hero, ikon dropdown, wash empty-state).
+
+### File yang dibuat / diubah
+| File | Aksi |
+|---|---|
+| `database/migrations/..._create_study_sessions_table.php` | **Baru.** Tabel sesi belajar (§4.2) + index `(user_id, started_at)` |
+| `app/Models/StudySession.php` | **Baru.** Model + scope filter + accessor label/badge/analisis |
+| `app/Models/User.php` | Tambah relasi `studySessions()` |
+| `database/factories/StudySessionFactory.php` | **Baru.** 8 mapel Indonesia untuk test |
+| `database/seeders/DemoSeeder.php` | **Baru.** 6 sesi contoh (guard: hanya local) |
+| `app/Policies/StudySessionPolicy.php` | **Baru.** Hanya pemilik yang boleh `view` |
+| `app/Http/Requests/StoreStudySessionRequest.php` | **Baru.** Validasi §7.3 + batas `study_seconds` + pesan ID |
+| `app/Http/Controllers/StudySessionController.php` | **Baru.** `store` — hitung `focus_percent` server-side |
+| `app/Http/Controllers/RiwayatController.php` | **Baru.** `index` (tamu/user), `show` (JSON modal), `export` (CSV), grafik tren SVG |
+| `app/Services/FocusInsight.php` | **Baru.** Insight rule-based |
+| `config/tebel.php` | Tambah bagian `insight` (ambang aturan) |
+| `.env.example` | Tambah 4 variabel `TEBEL_INSIGHT_*` |
+| `routes/web.php` | Route riwayat (index/show/export) + `POST /sesi` (store) |
+| `resources/views/history/index.blade.php` | **Baru.** Halaman Riwayat (tamu + user) |
+| `resources/views/history/partials/session-card.blade.php` | **Baru.** Kartu satu sesi |
+| `resources/views/history/partials/trend-chart.blade.php` | **Baru.** Grafik SVG tren fokus |
+| `resources/css/app.css` | Tambah komponen Riwayat + glow + toolbar select berikon |
+| `tests/Feature/RiwayatTest.php` | **Baru.** 11 test halaman + filter + modal + ekspor |
+| `tests/Feature/StudySessionStoreTest.php` | **Baru.** 9 test penyimpanan sesi |
+| `tests/Unit/FocusInsightTest.php` | **Baru.** 5 test aturan insight |
+
+### Penjelasan per bagian (untuk pemula)
+
+**1. Kenapa `focus_percent` tidak boleh dikirim dari browser?**
+Skor fokus = `focus_seconds ÷ study_seconds × 100`. Kalau browser yang mengirim angkanya, kamu bisa "menyontek" skor 100% tanpa belajar. Jadi kolom itu **tidak ada di `$fillable`** — server yang menghitung ulang dari angka durasi (durasi pun tetap divalidasi: tidak boleh lebih besar dari rencana, tidak boleh absurd). Angka durasi dari browser tetap dipakai karena hanya browser yang tahu seberapa lama kamu benar-benar belajar di depan kamera.
+
+**2. Kenapa test pakai sqlite, bukan MySQL?**
+Agar test cepat dan tidak merusak datamu. Test membuat "database sementara di memori" (`:memory:`) yang hilang sendiri setelah test selesai — database MySQL kamu (termasuk data demo) aman.
+
+**3. Apa itu accessor? (`getFocusCategoryAttribute`, dll.)**
+Metode di model yang bertindak seperti kolom virtual. `$session->focus_category` terlihat seperti kolom asli, padahal dihitung saat dibaca (≥85 → "Fokus Tinggi", 70–84 → "Fokus Baik", <70 → "Fokus Seimbang"). Keuntungannya: satu sumber kebenaran — view, JSON modal, dan CSV ekspor memakai label yang sama.
+
+**4. Apa itu Policy?**
+Satu file kecil (`StudySessionPolicy`) yang menjawab "bolehkah user ini melihat sesi itu?". Semua route yang menampilkan sesi memanggil policy ini, jadi kalau ada lupa proteksi di route baru, Laravel menolak otomatis — daripada mengandalkan ingatan programmer.
+
+**5. Kenapa insight tidak pakai AI?**
+Brief meminta analisis pola belajar, tapi AI = biaya + internet + jawaban tidak bisa dites. Aturan sederhana di `FocusInsight` bisa dijamin benar lewat unit test, bekerja offline, dan transparan: kamu tahu persis kenapa muncul saran "malam hari" (karena mayoritas sesimu mengantuk dan dimulai ≥ jam 19.00).
+
+**6. Bug menarik saat seeding.**
+Saat `php artisan db:seed`, Laravel sengaja menonaktifkan proteksi `$fillable` untuk semua model (fitur bawaan, bukan bug kita) — supaya seeder bebas mengisi kolom apa pun. Akibatnya key `study_minutes` (yang sebenarnya hanya accessor, bukan kolom) ikut terkirim ke SQL dan MySQL menolaknya. Solusinya: buang key itu sebelum data masuk ke model. Pelajaran: saat menulis seeder, jangan sembarangan menyebarkan array mentah ke constructor model.
+
+**7. Modal detail sesi.**
+Klik kartu sesi → JavaScript mengambil JSON dari `GET /riwayat/{id}` (dilindungi policy) lalu menampilkan modal di halaman yang sama. Kenapa JSON, bukan halaman baru? Supaya pengalamanmu tetap di satu halaman tanpa pindah-pindah — dan endpoint-nya tetap aman kalau dibuka langsung di address bar.
+
+### Alur data / alur kerja
+```
+GET /riwayat → RiwayatController@index
+  ├─ tamu  → view tamu (widget 0 sesi, banner, toolbar disabled, empty state)
+  └─ login → query sesi milik sendiri
+        ├─ filter: q (subject/notes LIKE), mapel (=), rentang (7/30 hari)
+        ├─ paginasi 10/halaman + 6 sesi terakhir → grafik SVG + insight
+        └─ metrics: jumlah & rata-rata sesi bulan ini
+
+GET /riwayat/{id} → show (policy) → JSON → modal di halaman yang sama
+GET /riwayat/ekspor → export CSV (BOM UTF-8, sesi milik sendiri)
+
+POST /sesi (wajib login) → StoreStudySessionRequest (validasi §7.3)
+  → StudySessionController@store → hitung focus_percent → simpan → 201 JSON
+```
+
+### Cara menjalankan dan mengetes
+```bash
+php artisan migrate                       # tabel study_sessions (sudah dijalankan)
+php artisan db:seed --class=DemoSeeder    # data demo 6 sesi (hanya local)
+npm run build                             # sukses
+php artisan test --compact                # 42 tests, 42 passed, 159 assertions
+vendor/bin/pint --dirty                   # bersih
+php artisan serve                         # buka http://127.0.0.1:8000/riwayat
+```
+Yang harus terlihat di browser:
+1. Sebagai **tamu**: buka `/riwayat` → sesuai PNG guest (banner Profil Tamu, toolbar nonaktif, empty state).
+2. **Login** sebagai `demo@tebel.test` / `password` → buka `/riwayat` → muncul 6 sesi demo, grafik tren, dan tip analisis "malam hari" (sengaja dirancang terpicu).
+3. Klik salah satu kartu sesi → modal detail muncul.
+4. Klik **Ekspor Log** → file CSV terunduh (bisa dibuka di Excel).
+
+### Yang berbeda dari desain / keputusan yang saya ambil
+1. **Dropdown rentang default "Semua Waktu"** (PNG menampilkan "30 Hari Terakhir") — memilih "30 hari" sebagai default berarti menyembunyikan data lebih lama tanpa diminta; keputusan keamanan data, bukan selera visual.
+2. **"Ekspor Log" diimplementasikan sebagai unduhan CSV** — tombolnya ada di PNG tapi brief tidak mewajibkan; karena ada, saya buat fungsional (hanya untuk user login).
+3. **Chip "(Ganda)" dari mockup Figma tidak dirender** — hanya ada di file mock mentah, tidak di PNG final.
+4. **Placeholder pencarian memakai teks PNG** "Cari topik materi atau mata kuliah..." (brief menulis "mata pelajaran"; PNG menang sebagai sumber kebenaran visual).
+5. **Screenshot versi User tidak diambil** (headless Chrome tidak punya sesi login) — tampilan user diverifikasi lewat test (`assertSee 'Tren Fokus Sesi'`, `'Tip Berdasarkan Analisis'`, dll.), sama seperti pendekatan Fase 2.
+
+### Masalah yang belum selesai / risiko
+1. **Interaksi modal & ekspor CSV belum diklik manual di browser** — sudah diuji test otomatis, tapi silakan cek sekali di browser kamu.
+2. **Tampilan versi User belum dibandingkan visual ke PNG** (hanya lewat test) — kalau kamu sudah login, buka `/riwayat` dan cocokkan dengan `design/Riwayat Belajar User (Fix).png`.
+3. **Burger menu (<640px) masih jawaban tertunda** dari Fase 2 (ditanya lagi di bawah).
+
+### Pertanyaan untuk Kristo (kalau ada)
+1. Coba login sebagai `demo@tebel.test` / `password` lalu buka `/riwayat` — **apakah tampilan versi login sesuai PNG** `Riwayat Belajar User (Fix).png`?
+2. **Burger menu** untuk layar kecil (≤640px): kerjakan di awal Fase 4 atau tunda ke QA Fase 7?
