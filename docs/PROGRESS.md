@@ -530,3 +530,93 @@ Model landmark tetap menemukan wajah walau tertutup masker, jadi deteksi tutup d
 
 ### Catatan lanjut (Fase 6)
 Mesin timer (state machine belajar → istirahat → repetisi) sudah berjalan di inline script halaman sesi (Fase 4) dan kini **sudah punya data fokus nyata** (`focusSeconds` naik hanya saat `focusedNow`). Fase 6 tinggal: menyimak event `tebel:*` untuk (a) menahan/melanjutkan timer saat kantuk-panggil, (b) menghitung `drowsy_count`/`face_covered_count`/`face_lost_count`, (c) alarm visual+suara Web Audio, (d) tombol padanan gesture (progress bar dari `tebel:gesture-progress`), (e) menyimpan payload lengkap ke `sessionStorage` untuk review.
+
+
+## Fase 6: Mesin Timer, Peringatan & Simpan Hasil  (15 Oktober 2026)
+
+### Apa yang sudah dikerjakan
+- **`timerEngine.js`** — state machine sesi sesuai brief §6.11, logika murni tanpa DOM (mudah diuji): `calibration` (±3 dtk, wajah harus terlihat & tidak tertutup) → `study` ⇄ `break` → `waiting` (MENUNGGU_LANJUT, alert berulang tiap 8 dtk) → study berikutnya / `finished`. Durasi: repetisi terakhir **tanpa istirahat** (asumsi brief). Pause otomatis saat wajah hilang; wajah tertutup menahan timer + **hitung mundur 5 menit → `auto_face_covered`**; waiting diabaikan 5 menit → **`auto_no_response`**. Hitungan metrik nyata: `drowsy_count` (naiknya kondisi kantuk), `face_covered_count`, `face_lost_count`, `focus_seconds` hanya naik saat `focused`. Mode `?speed=N` (hanya `app()->isLocal()`): semua durasi ÷ N untuk uji cepat.
+- **`sound.js`** — suara peringatan 100% Web Audio oscillator (tanpa file audio, §6.10): kantuk = dua nada turun pelan, menoleh = dua nada tipis, tertutup = tiga nada rendah, menunggu = dua nada naik, blok tuntas = success chime tiga nada naik, kalibrasi = satu nada lembut. Kebijakan autoplay dibuka pada interaksi pengguna pertama (`unlockAudio` on pointerdown/keydown). **Toggle mute** di halaman sesi (tombol "Suara", ikon volume_up/volume_off, aria-pressed).
+- **`alerts.js`** — modal peringatan **ilustrasi SVG lucu** (wajah tidur +zzz, wajah menoleh +panah, wajah bermasker, alarm clock) — sesuai larangan brief #4 "bukan notifikasi teks biasa". Kartu "menunggu lanjut" punya **tombol Lanjut Belajar** (padanan gesture Open_Palm) + hitung mundur berhenti otomatis. **Lambaian tangan menutup alert** (hanya saat alert tampil). Hormati `prefers-reduced-motion`.
+- **`session-timer.js`** — wiring: engine + alerts + sound + DOM halaman sesi (ring, label, REC clock, repetisi, tombol Jeda/Lompat/Berhenti/Suara, chip gesture). Chip gesture kini punya **progress bar** dari `tebel:gesture-progress` (bergerak 1 dtk saat menahan gesture). Selesai → payload ke `sessionStorage` → redirect `/sesi/review` (kontrak field dengan review.blade dari Fase 4 dipertahankan).
+- **Integrasi**: `session-main.js` memanggil `initSessionTimer` **setelah pipeline deteksi siap** (kalibrasi butuh wajah). `session.blade.php`: script inline timer raksasa (~170 baris) **dihapus** — pindah ke modul; `window.__TEBEL__` kini bawa `settings` + `reviewUrl`; tombol Suara baru; 5 chip gesture ber-`data-action` + progress bar. CSS: `.alert-overlay/.alert-card/.alert-illus/...` + progress chip + reduced-motion.
+- **Bug yang ketemu**: teks `@vite` di dalam komentar JS Blade ikut dikompilasi jadi `Vite()` tanpa argumen → 500 di test. Fix: tulis "helper Vite" di komentar.
+- **Verifikasi (bukti)**:
+  1. **37/37 unit test logika engine** via Node (skrip terpisah, di luar repo): sesi penuh, wajah hilang pause/lanjut, kantuk count, tertutup 5 mnt, waiting auto-stop, aksi pause/skip/stop, speed 20.
+  2. **E2E headless Chrome + kamera palsu (CDP)**, dua skenario **LULUS**: (A) login → aturan → gesture → timer → sesi `?speed=20` → **completed** (payload `end_reason: completed`, `study_seconds: 15`, `completed_repetitions: 1`, statistik review terisi); (B) sesi 2 repetisi → istirahat habis → **alert waiting tampil** (screenshot) → diabaikan → **`auto_no_response`** + teks alasan di review. Tanpa JS exception.
+  3. `npm run build` sukses · **59/59 test passed (245 asersi)** · Pint bersih.
+
+### File yang dibuat / diubah
+| File | Aksi |
+|---|---|
+| `resources/js/study/timerEngine.js` | **Baru.** State machine §6.11 + metrik + speed |
+| `resources/js/study/sound.js` | **Baru.** Web Audio oscillator + mute |
+| `resources/js/study/alerts.js` | **Baru.** Modal + ilustrasi SVG lucu |
+| `resources/js/study/session-timer.js` | **Baru.** Wiring engine/alerts/sound/DOM |
+| `resources/js/study/session-main.js` | Panggil `initSessionTimer` setelah pipeline siap + `?speed` |
+| `resources/views/study/session.blade.php` | Hapus inline timer; tombol Suara; chip progress; `__TEBEL__` + settings |
+| `resources/css/app.css` | Blok "Peringatan sesi (Fase 6)" + progress chip + reduced-motion |
+
+### Penjelasan per bagian (untuk pemula)
+
+**1. Kenapa mesin timer dipisah jadi `timerEngine.js` tanpa DOM?**
+Supaya "otak" (kapan pindah belajar→istirahat, kapan berhenti otomatis) bisa diuji tanpa browser: cukup kirim "detik berlalu" dan "sinyal wajah", lalu periksa keluarannya. File DOM (session-timer.js) hanya "wajah" — menampilkan dan meneruskan tombol. Kalau nanti ada bug perilaku, tinggal tes engine-nya dulu.
+
+**2. Tiga jalur "berhenti otomatis 5 menit" — bedanya apa?**
+(a) **Wajah tertutup** (masker/kain): timer pause, hitung mundur berjalan; lepas → batal; tetap → sesi berakhir `auto_face_covered`. (b) **Menunggu lanjut** (istirahat habis, kamu tidak merespons): alert berulang tiap 8 detik; 5 menit tanpa respon → `auto_no_response`. (c) Tombol **Berhenti** / gesture Berhenti = `user_stopped` (dengan konfirmasi untuk tombol). Ketiganya tampil di review dengan penjelasan.
+
+**3. Suara tanpa file audio — bagaimana caranya?**
+Web Audio API membuat gelombang suara secara matematis: satu osilator (mis. nada A 440 Hz) + volume yang diatur naik-turun halus supaya tidak "mek". Ringan (beberapa baris), bisa diubah nadanya kapan saja, dan tidak perlu mengunduh file MP3.
+
+**4. Kenapa suara butuh klik pertama?**
+Kebijakan autoplay peramban: situs tidak boleh bunyi seenaknya. `unlockAudio()` dipanggil begitu kamu sekali klik/ketuk di halaman — sesudah itu semua peringatan berbunyi. Ada juga tombol **Suara** untuk mematikan (ikon berubah, ingatannya bertahan selama halaman terbuka).
+
+**5. Kenapa timer baru mulai SETELAH kamera siap?**
+Karena state pertama adalah **kalibrasi** (±3 detik): sistem "memotret" warna pipimu sebagai patokan deteksi masker. Kalau timer sudah jalan sebelum wajah terlihat, kalibrasi tidak akan pernah terjadi. Jadi urutannya: kamera siap → deteksi siap → kalibrasi → belajar.
+
+**6. `?speed=20` itu apa — fitur pengguna?**
+Mode uji untuk Kristo (hanya di `APP_LOCAL`; production mengabaikannya): semua durasi dibagi 20 — belajar 5 menit jadi 15 detik, istirahat 1 menit jadi 3 detik, logika 5 menit jadi 15 detik. Berguna mencoba "satu sesi penuh" tanpa menunggu 25 menit. Di mode ini sinyal wajah diabaikan (kamera uji sering tanpa wajah nyata).
+
+### Alur data / alur kerja (Fase 6)
+```
+GET /sesi/mulai (kamera siap) → initSessionTimer
+  → engine: calibration (3 dtk, wajah terlihat & tidak tertutup)
+  → study: detik berjalan; kantuk/menoleh → alert visual+suara (timer jalan);
+           wajah hilang → pause otomatis; tertutup → pause + hitung mundur 5 mnt
+  → (repetisi bukan terakhir) break → habis → waiting (alert berulang, 5 mnt → auto stop)
+  → (repetisi terakhir selesai) finished
+  → sessionStorage['tebel.session'] → GET /sesi/review → POST /sesi → /riwayat
+end_reason: completed | user_stopped | auto_face_covered | auto_no_response
+```
+
+### Yang berbeda dari desain / keputusan yang saya ambil
+1. **Ilustrasi alert = SVG digambar sendiri** (wajah kartun bulat, blush, aksen) — brief minta "gambar ilustrasi lucu"; PNG desain tidak menyediakan aset peringatan.
+2. **Nada suara dipilih per karakter** (kantuk = turun lembut, tertutup = rendah serius, menunggu = naik ceria) — brief hanya mensyaratkan "suara", bukan nada tertentu.
+3. **Alert waiting punya tombol "Lanjut Belajar"** — padanan wajib untuk gesture (brief: selalu ada tombol alternatif).
+4. **Chip gesture di footer kini5 kartu** (Mulai/Jeda/Lompat/Berhenti/Tutup) dengan progress bar — PNG menggambar 3; brief §6.8 mewajibkan 5 + padanan.
+
+### Masalah yang belum selesai / risiko
+1. **Suara belum bisa diuji otomatis** di headless — struktur kode oscillator sudah benar; perlu cek manual di browser (bunyi setelah klik pertama).
+2. **Preferensi mute tidak persisten** (hilang saat halaman dimuat ulang) — opsi: simpan ke localStorage (mikro, bisa Fase 7).
+3. **Kalibrasi nyata (wajah asli) belum diuji headless** — kamera palsu Chrome tidak punya wajah; sudah ditiru di unit test + mode speed meniru jalurnya. Uji dengan wajah asli = cek manual Kristo.
+
+### Cara menjalankan dan mengetes
+```bash
+npm run build                             # sukses
+php artisan test --compact                # 59 tests, 59 passed
+php artisan serve                         # login → /sesi/aturan → … → /sesi/mulai
+# uji cepat (lokal): /sesi/mulai?speed=10&debug=1  (5 menit → 30 detik)
+```
+Yang harus terlihat di browser:
+1. Sesi dimulai → label "Kalibrasi wajah — tahan sebentar" ±3 dtk → timer berjalan.
+2. Tutup mata ±2 dtk → kartu peringatan kantuk + bunyi (klik dulu sekali di mana saja supaya audio aktif).
+3. Tutup mulut dengan kain → peringatan + "Berhenti otomatis dalam 05:00"; lepas → batal.
+4. Keluar frame → "Menunggu wajah kembali…"; masuk → lanjut.
+5. Istirahat habis → kartu "Waktunya lanjut belajar!" berulang; diamkan 5 menit (atau `?speed=20`) → berhenti otomatis + alasan di review.
+6. Lambaikan tangan saat alert → alert tertutup.
+7. Tombol Suara → ikon berubah volume_off; peringatan berikutnya sunyi.
+
+### Pertanyaan untuk Kristo (kalau ada)
+1. **Coba sesi nyata dengan wajahmu** (bukan mode speed): kalibrasi, kantuk, masker — terasa peka atau perlu setel ambang di `config.js`?
+2. Nada suara peringatan sudah terasa pas (tidak nyaring, tidak sepele)? Mau diganti karakternya?
+3. Ilustrasi lucu di alert cukup, atau mau saya poles lagi?

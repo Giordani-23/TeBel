@@ -1226,6 +1226,42 @@ button { font-family: inherit; }
 }
 .session-gesture-chip .material-symbols-outlined { font-size: 16px; color: var(--primary-btn); }
 .session-gesture-sep { color: #D0D5DD; }
+.session-gesture-chip { position: relative; overflow: hidden; }
+.session-gesture-chip.is-active { background: var(--on-primary); outline: 2px solid var(--primary-btn); }
+.session-gesture-progress {
+  position: absolute; left: 0; bottom: 0; height: 3px; width: 0;
+  background: var(--primary-btn); transition: width .15s linear;
+}
+
+/* ===== Peringatan sesi (Fase 6) ===== */
+.alert-overlay {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(16, 24, 40, .45); backdrop-filter: blur(3px); padding: 24px;
+}
+.alert-card {
+  width: 380px; max-width: 100%; padding: 32px 28px 24px;
+  background: #fff; border-radius: 24px; box-shadow: var(--shadow-lg);
+  text-align: center; animation: alert-pop .25s ease-out;
+}
+.alert-card--waiting { border: 2px solid var(--warning); }
+.alert-illus svg { width: 120px; height: 120px; }
+.alert-title { font-size: 20px; font-weight: 800; color: var(--ink); margin: 4px 0 8px; }
+.alert-text { font-size: 14px; color: var(--muted); line-height: 1.6; }
+.alert-countdown {
+  margin-top: 12px; font-size: 13px; font-weight: 700;
+  color: var(--warning); font-variant-numeric: tabular-nums;
+}
+.alert-cta { margin-top: 16px; }
+.alert-hint { margin-top: 14px; font-size: 11.5px; color: var(--placeholder); }
+@keyframes alert-pop {
+  from { opacity: 0; transform: scale(.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alert-card { animation: none; }
+  .session-gesture-progress { transition: none; }
+}
 
 /* ===== Review Materi ===== */
 .review-page { justify-content: flex-start; padding-top: 96px; }

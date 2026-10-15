@@ -7,6 +7,8 @@
         window.__TEBEL__ = {
             debugAllowed: @json(app()->isLocal()),
             aturanUrl: @json(route('sesi.aturan')),
+            reviewUrl: @json(route('sesi.review')),
+            settings: @json($settings),
         };
     </script>
     @vite('resources/js/study/session-main.js')
@@ -55,6 +57,9 @@
         <button type="button" class="btn btn-ghost btn-sm" id="btn-skip-break" hidden>
             <span class="material-symbols-outlined">skip_next</span> Lompat ke istirahat
         </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-mute" title="Matikan suara" aria-pressed="false">
+            <span class="material-symbols-outlined">volume_up</span> Suara
+        </button>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-stop">
             <span class="material-symbols-outlined">stop</span> Berhenti
         </button>
@@ -63,15 +68,27 @@
     <footer class="session-gesture-pill">
         <span class="session-gesture-label">HAND GESTURE :</span>
         <span id="gesture-chips" class="session-gesture-chips">
-            <span class="session-gesture-chip" data-mode="study">
+            <span class="session-gesture-chip" data-action="mulai">
                 <span class="material-symbols-outlined">front_hand</span> Mulai
+                <span class="session-gesture-progress"></span>
             </span>
             <span class="session-gesture-sep">&bull;</span>
-            <span class="session-gesture-chip" data-mode="study">
+            <span class="session-gesture-chip" data-action="jeda">
                 <span class="material-symbols-outlined">pan_tool</span> Jeda
+                <span class="session-gesture-progress"></span>
             </span>
             <span class="session-gesture-sep">&bull;</span>
-            <span class="session-gesture-chip">
+            <span class="session-gesture-chip" data-action="lompat">
+                <span class="material-symbols-outlined">vaccines</span> Lompat
+                <span class="session-gesture-progress"></span>
+            </span>
+            <span class="session-gesture-sep">&bull;</span>
+            <span class="session-gesture-chip" data-action="berhenti">
+                <span class="material-symbols-outlined">touch_app</span> Berhenti
+                <span class="session-gesture-progress"></span>
+            </span>
+            <span class="session-gesture-sep">&bull;</span>
+            <span class="session-gesture-chip" data-action="tutup">
                 <span class="material-symbols-outlined">waving_hand</span> Tutup peringatan
             </span>
         </span>
@@ -81,172 +98,9 @@
 
 @push('scripts')
 <script>
-(function () {
-    'use strict';
-
-    const settings = @json($settings);
-    const STORAGE_KEY = 'tebel.session';
-
-    const modeEl = document.getElementById('session-mode');
-    const repCurrentEl = document.getElementById('rep-current');
-    const repBarFill = document.getElementById('rep-bar-fill');
-    const timeEl = document.getElementById('session-time');
-    const labelEl = document.getElementById('timer-label');
-    const ringFill = document.getElementById('ring-fill');
-    const recClock = document.getElementById('rec-clock');
-    const btnPause = document.getElementById('btn-pause');
-    const btnPauseText = document.getElementById('btn-pause-text');
-    const btnSkip = document.getElementById('btn-skip-break');
-    const btnStop = document.getElementById('btn-stop');
-
-    const RING_CIRCUMFERENCE = 2 * Math.PI * 42;
-    ringFill.style.strokeDasharray = String(RING_CIRCUMFERENCE);
-
-    let mode = 'study';                 // 'study' | 'break'
-    let paused = false;
-    let remaining = settings.study_minutes * 60;
-    let total = remaining;
-    let repetition = 1;
-    const startedAt = new Date();
-    let studySeconds = 0;
-    let focusSeconds = 0;
-    // Selama engine deteksi (Fase 5) belum siap, dianggap fokus seperti Fase 4.
-    let focusedNow = true;
-
-    document.addEventListener('tebel:focus-state', function (event) {
-        focusedNow = !!(event.detail && event.detail.focused);
-    });
-
-    function pad(n) { return String(n).padStart(2, '0'); }
-
-    function formatClock(seconds) {
-        return pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60);
-    }
-
-    function updateRing() {
-        const progress = total > 0 ? remaining / total : 0;
-        ringFill.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - progress));
-    }
-
-    function updateRepBar() {
-        repCurrentEl.textContent = String(repetition);
-        const progress = repetition / settings.repetitions;
-        repBarFill.style.width = Math.round(progress * 100) + '%';
-    }
-
-    function render() {
-        timeEl.textContent = formatClock(remaining);
-        recClock.textContent = '00:' + formatClock(studySeconds);
-        updateRing();
-        updateRepBar();
-    }
-
-    function setMode(next) {
-        mode = next;
-        paused = false;
-        btnPauseText.textContent = 'Jeda';
-
-        if (mode === 'study') {
-            modeEl.textContent = 'SESI BELAJAR AKTIF';
-            labelEl.textContent = 'Sedang belajar';
-            total = settings.study_minutes * 60;
-            remaining = total;
-            btnSkip.hidden = true;
-        } else {
-            modeEl.textContent = 'SESI ISTIRAHAT AKTIF';
-            labelEl.textContent = 'Waktu istirahat';
-            total = settings.break_minutes * 60;
-            remaining = total;
-            btnSkip.hidden = false;
-            btnSkip.querySelector('.material-symbols-outlined').textContent = 'play_arrow';
-            btnSkip.childNodes[btnSkip.childNodes.length - 1].textContent = ' Lanjut belajar';
-        }
-
-        render();
-    }
-
-    function finishSession(endReason) {
-        const endedAt = new Date();
-        const payload = {
-            planned_study_minutes: settings.study_minutes,
-            planned_break_minutes: settings.break_minutes,
-            planned_repetitions: settings.repetitions,
-            completed_repetitions: repetition > settings.repetitions
-                ? settings.repetitions
-                : (endReason === 'completed' ? repetition : repetition - 1),
-            study_seconds: studySeconds,
-            focus_seconds: focusSeconds,
-            drowsy_count: 0,
-            face_covered_count: 0,
-            face_lost_count: 0,
-            end_reason: endReason,
-            started_at: startedAt.toISOString(),
-            ended_at: endedAt.toISOString(),
-        };
-
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-        window.location.replace(@json(route('sesi.review')));
-    }
-
-    function onTick() {
-        if (paused) return;
-
-        if (mode === 'study') {
-            studySeconds += 1;
-            if (focusedNow) {
-                focusSeconds += 1;
-            }
-        }
-
-        remaining -= 1;
-        render();
-
-        if (remaining > 0) return;
-
-        if (mode === 'study') {
-            if (repetition >= settings.repetitions) {
-                finishSession('completed');
-            } else {
-                setMode('break');
-            }
-        } else {
-            repetition += 1;
-            setMode('study');
-        }
-    }
-
-    btnPause.addEventListener('click', function () {
-        paused = !paused;
-        btnPauseText.textContent = paused ? 'Lanjut' : 'Jeda';
-        labelEl.textContent = paused
-            ? (mode === 'study' ? 'Belajar dijeda' : 'Istirahat dijeda')
-            : (mode === 'study' ? 'Sedang belajar' : 'Waktu istirahat');
-    });
-
-    btnSkip.addEventListener('click', function () {
-        if (mode === 'break') {
-            repetition += 1;
-            if (repetition > settings.repetitions) {
-                finishSession('completed');
-            } else {
-                setMode('study');
-            }
-        } else {
-            setMode('break');
-        }
-    });
-
-    btnStop.addEventListener('click', function () {
-        if (window.confirm('Akhiri sesi sekarang dan simpan hasilnya?')) {
-            finishSession('user_stopped');
-        }
-    });
-
-    // Kamera & deteksi dikelola modul resources/js/study/session-main.js (Fase 5).
-    // Kalau kamera tiba-tiba tidak tersedia, modul itu sendiri yang mengalihkan ke halaman aturan.
-
-    setMode('study');
-    setInterval(onTick, 1000);
-})();
+// Kamera, deteksi, mesin timer, peringatan & suara semuanya dikelola
+// modul resources/js/study/session-main.js (Fase 5-6) lewat helper Vite di head.
+// Kalau kamera tiba-tiba tidak tersedia, modul itu sendiri yang mengalihkan
+// ke halaman aturan.
 </script>
 @endpush

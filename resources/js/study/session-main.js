@@ -19,10 +19,14 @@ import { createFaceCoverage } from './faceCoverage.js';
 import { createGestureActions } from './gestures.js';
 import { createWaveDetector } from './waveDetector.js';
 import { createDebugOverlay } from './debugOverlay.js';
+import { initSessionTimer } from './session-timer.js';
 
 const boot = window.__TEBEL__ || {};
 const params = new URLSearchParams(window.location.search);
 const debugOn = params.get('debug') === '1' && boot.debugAllowed === true;
+// ?speed=N (hanya lokal): percepat SEMUA durasi sesi /N untuk uji cepat.
+const rawSpeed = parseInt(params.get('speed'), 10);
+const sessionSpeed = boot.debugAllowed && rawSpeed > 1 ? rawSpeed : 1;
 
 function emit(name, detail) {
     document.dispatchEvent(new CustomEvent(name, { detail }));
@@ -80,6 +84,8 @@ function emit(name, detail) {
         pipeline = await createVisionPipeline(detectionConfig);
         setChip('Wajah tidak terdeteksi', 'lost');
         emit('tebel:engine', { status: 'ready' });
+        // Mesin timer (Fase 6) baru mulai SETELAH deteksi siap — kalibrasi butuh wajah.
+        initSessionTimer({ speed: sessionSpeed });
     } catch (err) {
         setChip('Kamera bermasalah', 'lost');
         emit('tebel:engine', { status: 'error', message: err.message });
