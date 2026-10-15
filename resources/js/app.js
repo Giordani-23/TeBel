@@ -24,6 +24,57 @@ document.querySelectorAll('[data-dropdown-toggle]').forEach((btn) => {
     });
 });
 
+// ===== Burger menu (≤640px) =====
+(function () {
+    const burger = document.getElementById('nav-burger');
+    const nav = document.getElementById('site-nav');
+
+    if (!burger || !nav) {
+        return;
+    }
+
+    const mq = window.matchMedia('(max-width: 640px)');
+
+    function applyMode() {
+        // Di layar lebar tombol disembunyikan & nav selalu tampil.
+        burger.hidden = !mq.matches;
+        document.documentElement.classList.toggle('has-burger', mq.matches);
+
+        if (!mq.matches) {
+            nav.classList.remove('is-open');
+            burger.setAttribute('aria-expanded', 'false');
+            burger.querySelector('.material-symbols-outlined').textContent = 'menu';
+        }
+    }
+
+    function close() {
+        nav.classList.remove('is-open');
+        burger.setAttribute('aria-expanded', 'false');
+        burger.querySelector('.material-symbols-outlined').textContent = 'menu';
+    }
+
+    burger.addEventListener('click', () => {
+        const open = nav.classList.toggle('is-open');
+        burger.setAttribute('aria-expanded', String(open));
+        burger.querySelector('.material-symbols-outlined').textContent = open ? 'close' : 'menu';
+    });
+
+    nav.addEventListener('click', (e) => {
+        if (e.target.closest('a')) close();
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') close();
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!nav.contains(e.target) && !burger.contains(e.target)) close();
+    });
+
+    mq.addEventListener('change', applyMode);
+    applyMode();
+})();
+
 // ===== Toggle tampilkan/sembunyikan password =====
 document.querySelectorAll('[data-pw-toggle]').forEach((btn) => {
     const input = btn.closest('.input-wrap').querySelector('input');

@@ -573,10 +573,35 @@ button { font-family: inherit; }
   .section-title, .cta-card h2 { font-size: 28px; }
   .cta-card { padding: 40px 20px; }
   .about-cta { flex-direction: column; align-items: flex-start; }
+
+  /* Burger menu (Fase 7): nav pindah ke panel bawah header.
+     Tanpa JS nav tetap tampil (di-wrap) — class .has-burger dipasang oleh app.js. */
+  .nav-burger {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; padding: 0; cursor: pointer;
+    border: 1px solid var(--surface-3); border-radius: var(--radius-sm);
+    background: #fff; color: var(--ink);
+  }
+  .has-burger .nav {
+    position: absolute; top: var(--header-h); left: 0; right: 0;
+    flex-direction: column; align-items: stretch; gap: 4px;
+    padding: 12px 20px 16px;
+    background: rgba(248, 249, 255, .97);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--surface-3);
+    box-shadow: 0 12px 20px rgba(0, 0, 0, .06);
+    display: none;
+  }
+  .has-burger .nav.is-open { display: flex; }
+  .has-burger .nav-burger { display: inline-flex; order: 3; margin-left: 4px; }
+  .has-burger .header-actions { margin-left: auto; }
+  .nav-burger { display: none; }
+  .nav-link { padding: 10px 14px; font-size: 15px; }
+  .guest-pill { display: none; }
 }
 
 /* ===== Halaman Riwayat Belajar — kepala halaman & metrik ===== */
-.riwayat-page { position: relative; padding-bottom: 8px; }
+.riwayat-page { position: relative; padding-bottom: 8px; overflow-x: clip; }
 .riwayat-glow {
   position: absolute; border-radius: 50%;
   filter: blur(64px); pointer-events: none; z-index: 0;

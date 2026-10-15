@@ -223,4 +223,15 @@ class RiwayatTest extends TestCase
         $this->assertStringContainsString('Mapel Export Aman', $csv);
         $this->assertStringNotContainsString('Milik Orang Lain', $csv);
     }
+
+    public function test_search_placeholder_uses_student_friendly_term_and_burger_exists(): void
+    {
+        // Brief §3.3: "mata kuliah" diganti "mata pelajaran".
+        // Brief Bagian 5.6: burger menu untuk layar kecil (Fase 7).
+        $this->get(route('riwayat'))
+            ->assertOk()
+            ->assertSee('mata pelajaran', false)
+            ->assertDontSee('mata kuliah', false)
+            ->assertSee('id="nav-burger"', false);
+    }
 }

@@ -72,8 +72,8 @@
         <div class="toolbar-search">
             <span class="material-symbols-outlined">search</span>
             <input type="search" name="q" value="{{ $filters['q'] }}"
-                   placeholder="Cari topik materi atau mata kuliah..."
-                   aria-label="Cari topik materi atau mata kuliah" @guest disabled @endguest>
+                   placeholder="Cari topik materi atau mata pelajaran..."
+                   aria-label="Cari topik materi atau mata pelajaran" @guest disabled @endguest>
         </div>
 
         <div class="toolbar-actions">

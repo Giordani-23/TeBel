@@ -620,3 +620,71 @@ Yang harus terlihat di browser:
 1. **Coba sesi nyata dengan wajahmu** (bukan mode speed): kalibrasi, kantuk, masker — terasa peka atau perlu setel ambang di `config.js`?
 2. Nada suara peringatan sudah terasa pas (tidak nyaring, tidak sepele)? Mau diganti karakternya?
 3. Ilustrasi lucu di alert cukup, atau mau saya poles lagi?
+
+
+## Fase 7: Polish, QA & Dokumentasi  (15 Oktober 2026)
+
+### Apa yang sudah dikerjakan
+- **Burger menu ≤640px** (tugas yang ditunda dari Fase 4 atas permintaan Kristo): tombol di kanan header (setelah "Masuk") → panel navigasi Home/About/Riwayat; tutup lewat ikon X, Esc, klik luar, atau memilih tautan. `aria-expanded`/`aria-controls` terpasang; tanpa JS nav tetap tampil (class `.has-burger` dipasang JS — fallback aman).
+- **Fix pelanggaran istilah**: placeholder pencarian riwayat "mata kuliah" → **"mata pelajaran"** (larangan brief §3.3); dikunci test baru `RiwayatTest::test_search_placeholder_uses_student_friendly_term_and_burger_exists` (assert placeholder + keberadaan `#nav-burger`).
+- **Fix overflow horizontal mobile**: glow dekoratif `.riwayat-glow--green` (blur 460px, right:-190px) membuat `scrollWidth` 690 vs viewport 390 → fix `overflow-x: clip` di `.riwayat-page`. Verifikasi CDP: `scrollWidth == clientWidth` di 390px untuk home & riwayat.
+- **Verifikasi visual mobile (headless Chrome 390×844, kamera palsu, font sudah loaded)**: home (burger tertutup & terbuka), riwayat guest, timer setup, sesi aktif — layout rapi, tidak ada tumpang-tindih; tombol sesi wrap dengan baik.
+- **Aksesibilitas & performa (quick pass)**: aria-label ikon burger/avatar/stepper, `aria-pressed` tombol suara, `role="alertdialog"` peringatan, reduced-motion dihormati; deteksi sudah 12/9 FPS + pause saat tab tersembunyi (Fase 5–6) — tidak ada perubahan yang diperlukan.
+- **Dokumentasi final**:
+  - `README.md` — **diganti total** (bawaan Laravel dihapus): persyaratan, instalasi dari nol (composer → .env → `npm run setup:mediapipe` → migrate --seed → serve/build), akun demo, cara pakai sesi, mode uji `?debug=1`/`?speed=`, struktur, keterbatasan jujur.
+  - `docs/QA.md` — checklist QA 1–8 dari brief dengan status + bukti (test mana, E2E skenario apa), QA tambahan (kata terlarang, burger, overflow, aksesibilitas, performa), daftar "belum teruji otomatis" (wajah asli, bunyi, gesture asli), keterbatasan.
+  - `docs/PRESENTASI.md` — bahan presentasi ±10 menit ke pembimbing: masalah → solusi (tabel kemampuan) → arsitektur → urutan demo live → keterbatasan jujur (khususnya heuristik masker) → nilai plus.
+- Verifikasi akhir: **60/60 test passed (249 asersi)**, `npm run build` sukses, Pint bersih, `view:cache` sukses, E2E Fase 6 tetap lulus (tidak ada regresi alur).
+
+### File yang dibuat / diubah
+| File | Aksi |
+|---|---|
+| `resources/views/partials/navbar.blade.php` | Tombol `#nav-burger` + id `#site-nav` |
+| `resources/js/app.js` | Blok burger menu (toggle, Esc, klik luar, media query change) |
+| `resources/css/app.css` | Burger ≤640px + `overflow-x: clip` `.riwayat-page` |
+| `resources/views/history/index.blade.php` | Placeholder → "mata pelajaran" |
+| `tests/Feature/RiwayatTest.php` | +1 test pengunci istilah & burger |
+| `README.md` | Ganti total: instalasi TeBel dari nol |
+| `docs/QA.md` | **Baru.** Checklist QA + bukti + keterbatasan |
+| `docs/PRESENTASI.md` | **Baru.** Bahan presentasi ke pembimbing |
+
+### Penjelasan per bagian (untuk pemula)
+
+**1. Kenapa burger menu perlu tombol "darurat" tanpa JS?**
+Kalau JavaScript gagal dimuat (internet putus di tengah jalan, misalnya), versi biasa dari menu mobile tetap tampil sebagai daftar biasa — pengunjung masih bisa navigasi. Class `has-burger` hanya dipasang oleh JS; tanpa class itu, CSS mobile memperlakukan nav seperti biasa. Prinsipnya: **interaksi boleh canggih, navigasi tidak boleh mati**.
+
+**2. Apa itu `overflow-x: clip` dan kenapa glow riwayat perlu itu?**
+Glow hijau di pojok kanan halaman Riwayat sengaja digambar melewati tepi layar (supaya blur-nya "keluar" natural). Masalahnya: browser menghitung area melewati tepi itu sebagai lebar halaman → muncul scrollbar horizontal di HP. `overflow-x: clip` memotong visual yang melewati tepi **tanpa** mengubah posisi elemen lain (berbeda dengan `hidden` yang bisa mengganggu layout sticky).
+
+**3. Kenapa QA ditulis terpisah (`docs/QA.md`)?**
+Checklist dari brief punya 8 skenario wajib. Menulisnya sebagai dokumen (bukan hanya di chat) membuatnya **bisa diulang pembimbing/ QA sendiri** kapan pun — tiap baris ada status, bukti test mana yang mengunci, dan bagian yang jujur "belum teruji otomatis".
+
+**4. Kenapa README lama diganti total, bukan ditambah?**
+README bawaan Laravel adalah template promosi framework — sama sekali tidak membantu orang menjalankan TeBel. Brief mewajibkan "README dapat diikuti orang lain dari nol" — maka isinya sekarang persyaratan, perintah persis, akun demo, dan cara memakai fiturnya.
+
+### Status akhir proyek (semua fase 0–7)
+| Fase | Isi | Commit |
+|---|---|---|
+| 0 | Fondasi & rulebook | `8f584a8` |
+| 1 | Autentikasi lengkap | `b06f3db` |
+| 2 | Home & About | `35cbb2d` |
+| 3 | Riwayat + ekspor CSV | `63e59f1` |
+| 4 | Alur sesi 5 halaman | `9b93b95` + fix `a9a8ae9` |
+| 5 | Kamera + MediaPipe | `8c9a9c4` |
+| 6 | Timer adaptif + alert + suara | `8703256` |
+| 7 | Polish, QA, dokumentasi | (commit ini) |
+
+Test: **60/60 passed (249 asersi)** · Build: sukses · Pint: bersih · E2E: 2 skenario lulus · Dokumentasi: README + QA + PRESENTASI + PROGRESS + ARCHITECTURE lengkap.
+
+### Yang berbeda dari desain / keputusan yang saya ambil
+1. **README dan dokumen presentasi ditulis penuh dalam bahasa Indonesia** — brief tidak mensyaratkan bahasa; pembimbing & Kristo berbahasa Indonesia.
+2. **Checklist QA diberi kolom "bukti"** yang menunjuk test/skenario spesifik — supaya status "✅" tidak tanpa dasar.
+3. **Test baru mengunci burger + placeholder** — mencegah regresi dua perbaikan Fase 7 ini.
+
+### Masalah yang belum selesai / risiko
+Sama dengan catatan QA.md: sensibilitas deteksi dengan **wajah asli** & bunyi peringatan perlu cek manual Kristo; heuristik masker punya batas (pencahayaan ekstrem); font Google butuh internet; mute suara tidak permanen.
+
+### Pertanyaan untuk Kristo (kalau ada)
+1. Sudah coba **sesi penuh dengan wajah asli** (bukan mode speed)? Ada ambang yang terasa terlalu sensitif/longgar?
+2. Presentasi ke pembimbing pakai `docs/PRESENTASI.md` — ada bagian yang mau ditambah/disingkat?
+3. Ada bug/permintaan lain, atau proyek sudah cukup untuk diserahkan?

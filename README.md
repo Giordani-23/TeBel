@@ -1,58 +1,94 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# TeBel — Teman Belajar
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Website belajar untuk siswa SMK yang mendeteksi **fokus, kantuk, dan wajah tertutup lewat webcam** (semuanya diproses lokal di peramban — tidak ada gambar/video yang dikirim ke server), lalu menjalankan **ritme belajar-istirahat** dengan gesture tangan sebagai kontrol.
 
-## About Laravel
+Dibangun dengan **Laravel 13 + Blade + MySQL + Tailwind CSS 4 + MediaPipe Tasks Vision (WebAssembly)**.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Persyaratan
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| Komponen | Versi minimal |
+|---|---|
+| PHP | 8.4 |
+| Composer | 2.x |
+| Node.js | 20+ (dikembangkan di 22) |
+| MySQL | 8.x (atau MariaDB 10.4+) |
+| Peramban | Chrome/Edge terbaru (butuh WebGL & kamera) |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Instalasi dari nol
 
 ```bash
-composer require laravel/boost --dev
+# 1. Salin dependensi PHP & JS
+composer install
+npm install
 
-php artisan boost:install
+# 2. Siapkan environment
+cp .env.example .env
+php artisan key:generate
+
+# 3. Sesuaikan .env — minimal isi kredensial MySQL:
+#    DB_DATABASE=tebel
+#    DB_USERNAME=root
+#    DB_PASSWORD=
+
+# 4. Unduh aset MediaPipe SEKALI (WASM + 2 model, ± 30 MB → public/)
+npm run setup:mediapipe
+
+# 5. Buat tabel + akun demo (test@example.com / password)
+php artisan migrate --seed
+
+# 6. Jalankan
+php artisan serve          # http://127.0.0.1:8000
+npm run dev                # mode kembang (Vite watch)
+# — atau —
+npm run build              # aset produksi (wajib sebelum demo tanpa npm run dev)
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Buka `http://127.0.0.1:8000`, masuk dengan **test@example.com / password** (atau daftar akun baru), lalu klik **Mulai Sesi Belajar**.
 
-## Contributing
+> Butuh kamera & izinnya; halaman aturan akan memandu. Suara peringatan mulai berbunyi setelah klik pertama di halaman (kebijakan autoplay peramban).
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Cara pakai sesi
 
-## Code of Conduct
+1. **Aturan sesi** — izinkan kamera (wajib; tidak bisa dilewati).
+2. **Arahan gesture** — 5 gesture: telapak = mulai, kepalan = jeda, telunjuk tegak (tahan 2 dtk) = berhenti, dua jari V = lompat istirahat, **lambaian tangan = tutup peringatan**. Selalu ada tombol padanan.
+3. **Atur timer** — belajar 5–120 mnt, istirahat 1–30 mnt, repetisi 1–10 (default 25/5/4); repetisi terakhir tanpa istirahat.
+4. **Sesi aktif** — kalibrasi ±3 detik, lalu hitung mundur berjalan. Sistem menahan timer saat wajah hilang, memperingati kantuk/menoleh (visual + suara), dan menghitung mundur 5 menit saat wajah tertutup (lepas penutup = batal).
+5. **Review** — catat mata pelajaran + catatan → tersimpan ke **Riwayat Belajar** (skor fokus, filter, ekspor CSV).
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Mode uji (lokal saja)
 
-## Security Vulnerabilities
+| Parameter | Fungsi |
+|---|---|
+| `/sesi/mulai?debug=1` | Overlay metrik deteksi (FPS, blink, yaw, coverage, gesture) — hanya di `APP_LOCAL` |
+| `/sesi/mulai?speed=10` | Percepat SEMUA durasi ÷ 10 (5 menit → 30 detik) — memudahkan demo & QA |
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Menjalankan test
+
+```bash
+php artisan test --compact     # 60 test feature (PHPUnit)
+```
+
+## Struktur singkat
+
+```
+app/Http/Controllers/    Public pages, riwayat, alur sesi, sesi & API
+resources/views/         Blade: layouts, partials, home/about, auth, study, history
+resources/js/study/      Mesin sesi: camera, vision (MediaPipe), timerEngine,
+                         alerts (SVG lucu), sound (Web Audio), session-main (entry)
+resources/css/app.css    Tailwind + token desain + gaya per-halaman (tanpa utilitas masif)
+public/mediapipe/, public/models/   WASM + model lokal (hasil setup:mediapipe)
+docs/                    PROGRESS, ARCHITECTURE, QA, PRESENTASI
+```
+
+## Keterbatasan (jujur)
+
+- **Deteksi masker/penutup** memakai heuristik sederhana (pergeseran warna area mulut-hidung setelah kalibrasi), bukan model klasifikasi — bisa salah pada pencahayaan ekstrem atau kain berwarna mirip kulit.
+- Ikon Material Sans & font dari Google Fonts — **butuh internet saat memuat halaman** (model MediaPipe & WASM sudah lokal, tidak butuh internet).
+- Suara peringatan dibuat Web Audio (tanpa file); mute tidak permanen setelah reload.
+- Dikembangkan & diuji di Chrome; Firefox/Safari umumnya jalan tapi belum dioptimalkan.
+
+Dokumentasi lain: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/QA.md`](docs/QA.md) · [`docs/PRESENTASI.md`](docs/PRESENTASI.md) · [`docs/PROGRESS.md`](docs/PROGRESS.md)
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Proyek magang internal — tidak untuk distribusi.

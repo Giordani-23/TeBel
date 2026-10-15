@@ -5,7 +5,12 @@
             <span>TeBel</span>
         </a>
 
-        <nav class="nav" aria-label="Menu utama">
+        <button type="button" class="nav-burger" id="nav-burger"
+                aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="site-nav" hidden>
+            <span class="material-symbols-outlined">menu</span>
+        </button>
+
+        <nav class="nav" id="site-nav" aria-label="Menu utama">
             <a href="{{ route('home') }}"    class="nav-link {{ request()->routeIs('home') ? 'is-active' : '' }}">Home</a>
             <a href="{{ route('about') }}"   class="nav-link {{ request()->routeIs('about') ? 'is-active' : '' }}">About</a>
             <a href="{{ route('riwayat') }}" class="nav-link {{ request()->routeIs('riwayat') ? 'is-active' : '' }}">Riwayat Belajar</a>
