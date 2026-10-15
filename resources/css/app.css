@@ -1189,9 +1189,10 @@ button { font-family: inherit; }
 .session-panel video {
   position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: cover; transform: scaleX(-1);
+  z-index: 1; /* feed kamera harus di ATAS fallback, bukan tertutupinya */
 }
 .session-panel-fallback {
-  position: absolute; inset: 0;
+  position: absolute; inset: 0; z-index: 0;
   background:
     radial-gradient(45% 40% at 50% 45%, rgba(61, 82, 90, .9), transparent 75%),
     linear-gradient(160deg, #1D2B32 0%, #101828 100%);
