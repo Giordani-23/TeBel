@@ -190,11 +190,6 @@
                 menggunakan akselerasi WebAssembly. Tidak ada rekaman video, audio, maupun tangkapan
                 layar yang diunggah ke cloud.
             </p>
-            <div class="privacy-meta">
-                <span><i class="live-dot" aria-hidden="true"></i> IndexedDB: Aktif (2.4 MB)</span>
-                <span class="privacy-sep">&bull;</span>
-                <span><span class="material-symbols-outlined">password</span> Enkripsi Client-Side</span>
-            </div>
         </div>
 
         <div class="action-card">

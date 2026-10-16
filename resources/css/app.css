@@ -860,14 +860,6 @@ button { font-family: inherit; }
 }
 .privacy-card h3 .material-symbols-outlined { font-size: 20px; color: var(--primary-btn); }
 .privacy-card > p { margin-top: 12px; font-size: 14px; line-height: 1.62; color: var(--text); }
-.privacy-meta {
-  margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--surface-3);
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  font-size: 13px; font-weight: 500; color: var(--ink);
-}
-.privacy-meta span { display: inline-flex; align-items: center; gap: 6px; }
-.privacy-meta .material-symbols-outlined { font-size: 16px; color: var(--primary-btn); }
-.privacy-sep { color: var(--line); }
 
 .action-card {
   padding: 28px; background: var(--primary); border-radius: var(--radius-md); color: #fff;
