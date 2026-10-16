@@ -38,7 +38,7 @@
                 <p>Pantau atensi dan pola kedipan mata secara cerdas untuk mencegah kantuk dan distraksi saat belajar.</p>
                 <div class="feature-stat">
                     <div class="feature-stat-row">
-                        <span>Akurasi Tatapan</span>
+                        <span>Akurasi Tatapan <span class="feature-note">Ilustrasi</span></span>
                         <strong>98.4%</strong>
                     </div>
                     <div class="progress-track"><div class="progress-fill" style="width: 98.4%;"></div></div>
@@ -64,7 +64,7 @@
                         <span class="material-symbols-outlined">trending_up</span>
                         +38% Durasi Fokus
                     </span>
-                    <span class="feature-pill-side">7 hari terakhir</span>
+                    <span class="feature-pill-side">Ilustrasi &bull; 7 hari terakhir</span>
                 </div>
             </article>
         </div>
