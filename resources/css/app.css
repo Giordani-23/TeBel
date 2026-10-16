@@ -620,7 +620,7 @@ button { font-family: inherit; }
   width: 460px; height: 380px; top: 40px; right: -190px;
   background: rgba(111, 251, 190, .22);
 }
-.riwayat-page > *:not(.riwayat-glow) { position: relative; z-index: 1; }
+.riwayat-page > *:not(.riwayat-glow):not(.modal) { position: relative; z-index: 1; }
 .page-head {
   margin-top: 48px; display: flex; align-items: flex-start;
   justify-content: space-between; gap: 24px;
